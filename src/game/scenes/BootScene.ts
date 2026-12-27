@@ -154,7 +154,7 @@ export class BootScene extends Phaser.Scene {
       const wait = timeToNextCharge(g)
       const actionLabel = g.charges > 0 ? 'КОСНИСЬ, ЧТОБЫ СОЗДАТЬ' : 'ЗАРЯД ВОССТАНАВЛИВАЕТСЯ'
       this.text(x + w / 2, y + 68, actionLabel, Math.min(8, w * 0.041), '#6e8068', true, 0.5)
-      const timer = wait ? this.text(x + w / 2, y + 80, 'ещё ' + this.clock(wait), 8, '#8a8064', false, 0.5) : undefined
+      if (wait) this.text(x + w / 2, y + 80, 'ещё ' + this.clock(wait), 8, '#8a8064', false, 0.5)
       const hit = this.add.rectangle(x + w / 2, y + 45, w, 88, 0xffffff, 0)
         .setInteractive({ useHandCursor: true })
       hit.on('pointerdown', () => this.useGenerator(cfg.id))
