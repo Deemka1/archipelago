@@ -6,7 +6,7 @@ import type { Item } from '../src/game/merge/types'
 const item = (itemTypeId: string, id = itemTypeId): Item => ({
   id, itemTypeId, position: { x: 0, y: 0 },
 })
-const oneItemRandom = () => 0
+const oneItemRandom = () => 0.99
 
 describe('order generation', () => {
   it('uses only unlocked items from levels 3 to 5', () => {

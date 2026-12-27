@@ -24,7 +24,7 @@ export function loadGameState(now = Date.now()): GameState {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return createInitialState(now)
-    const parsed = JSON.parse(raw) as Partial<GameState> & { schemaVersion?: number }
+    const parsed = JSON.parse(raw) as Omit<Partial<GameState>, 'schemaVersion'> & { schemaVersion?: number }
     if ((parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2) ||
       !parsed.board || !Array.isArray(parsed.board.cells) || !Array.isArray(parsed.generators)) {
       return createInitialState(now)
