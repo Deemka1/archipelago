@@ -8,10 +8,10 @@ import { loadGameState, saveGameState } from '../save/saveService'
 import type { GameState, Generator, Item, Order } from '../merge/types'
 
 const C = {
-  sea: 0x78c9bd, seaDeep: 0x5bb4a8, island: 0xf2d69a, islandEdge: 0xd7b477,
-  panel: 0xfff5dc, panelShadow: 0x327c70, ink: '#24534b', muted: '#66877a',
-  green: 0x5aab70, greenDark: 0x347d58, gold: 0xf3bd4d, coral: 0xe87860,
-  cell: 0xf9e8bd, cellStroke: 0xd4bd86, white: '#fffdf4',
+  sea: 0x42b8d7, seaDeep: 0x2296bd, island: 0xf4d28d, islandEdge: 0xb77b45,
+  panel: 0xfff1cf, panelShadow: 0x70472c, ink: '#57351f', muted: '#8b6846',
+  green: 0x76bd4b, greenDark: 0x397d42, gold: 0xffc640, coral: 0xef7657,
+  cell: 0x8bcf4e, cellStroke: 0x4e9a43, white: '#fffdf4',
 }
 
 export class BootScene extends Phaser.Scene {
@@ -69,11 +69,11 @@ export class BootScene extends Phaser.Scene {
 
     const panelW = Math.min(width - 24, 460)
     const orderCount = Math.min(this.state.orders.length, ORDER_CONFIG.maxActiveOrders)
-    this.ordersY = 244
-    const orderCardsHeight = Math.max(1, orderCount) * 58
-    const boardTop = this.ordersY + 34 + orderCardsHeight + 48
+    this.ordersY = 207
+    const orderCardsHeight = Math.max(1, orderCount) * 52
+    const boardTop = this.ordersY + 25 + orderCardsHeight + 34
     const maxCellByWidth = Math.floor((width - 34 - this.gap * 6) / 7)
-    const maxCellByHeight = Math.floor((height - boardTop - 24 - this.gap * 6) / 7)
+    const maxCellByHeight = Math.floor((height - boardTop - 72 - this.gap * 6) / 7)
     this.cellSize = Math.max(24, Math.min(50, maxCellByWidth, maxCellByHeight))
     const boardWidth = this.cellSize * 7 + this.gap * 6
     this.boardX = Math.floor((width - boardWidth) / 2)
@@ -84,33 +84,41 @@ export class BootScene extends Phaser.Scene {
     this.drawHowToPlay(width, panelW)
     this.drawOrders(width)
     this.drawBoard()
+    this.drawBottomNav(width, height)
   }
 
   private drawBackdrop(width: number, height: number): void {
     const g = this.add.graphics()
     g.fillStyle(C.sea, 1)
     g.fillRect(0, 0, width, height)
-    g.fillStyle(0x4ca99f, 0.24)
-    g.fillEllipse(width * 0.08, height * 0.42, width * 0.62, height * 0.22)
-    g.fillEllipse(width * 0.93, height * 0.68, width * 0.72, height * 0.26)
-    g.fillStyle(0xa6e0c6, 0.13)
-    g.fillEllipse(width * 0.78, height * 0.18, width * 0.46, height * 0.11)
-    g.fillEllipse(width * 0.2, height * 0.83, width * 0.55, height * 0.1)
-    g.lineStyle(2, 0xd4f2dc, 0.18)
-    for (let i = 0; i < 5; i++) {
-      const y = 95 + i * 118
+    // Distant green islands and pale tropical clouds.
+    g.fillStyle(0x1d8da8, 0.36)
+    g.fillEllipse(width * 0.08, height * 0.20, width * 0.58, 76)
+    g.fillEllipse(width * 0.92, height * 0.34, width * 0.62, 92)
+    g.fillStyle(0x77c96e, 0.88)
+    g.fillEllipse(width * 0.04, height * 0.205, width * 0.40, 43)
+    g.fillEllipse(width * 0.98, height * 0.345, width * 0.46, 54)
+    g.fillStyle(0xe4f8e9, 0.56)
+    g.fillEllipse(width * 0.18, height * 0.10, 78, 20)
+    g.fillEllipse(width * 0.25, height * 0.095, 56, 23)
+    g.fillEllipse(width * 0.82, height * 0.16, 94, 24)
+    g.fillEllipse(width * 0.90, height * 0.155, 56, 22)
+    // Sunlit wave bands.
+    for (let i = 0; i < 7; i++) {
+      const y = height * 0.27 + i * 84
+      g.lineStyle(2, i % 2 ? 0xd3f7e7 : 0x167fa6, 0.20)
       g.beginPath()
-      g.moveTo(0, y)
-      g.lineTo(width * 0.24, y - 10)
-      g.lineTo(width * 0.55, y + 5)
-      g.lineTo(width, y - 7)
+      g.moveTo(-20, y)
+      g.lineTo(width * 0.22, y - 12)
+      g.lineTo(width * 0.55, y + 8)
+      g.lineTo(width + 20, y - 5)
       g.strokePath()
     }
-    g.fillStyle(0xffffff, 0.2)
-    for (let i = 0; i < 13; i++) {
+    g.fillStyle(0xffffff, 0.34)
+    for (let i = 0; i < 18; i++) {
       const x = ((i * 83 + 31) % Math.max(1, width))
-      const y = 115 + ((i * 137) % Math.max(1, Math.floor(height * 0.72)))
-      g.fillCircle(x, y, 1.5 + (i % 3))
+      const y = 120 + ((i * 137) % Math.max(1, Math.floor(height * 0.72)))
+      g.fillEllipse(x, y, 5 + (i % 3) * 2, 2)
     }
   }
 
@@ -140,11 +148,14 @@ export class BootScene extends Phaser.Scene {
 
   private drawHeader(width: number, panelW: number): void {
     const titleSize = Math.min(23, Math.max(18, width * 0.052))
-    this.text(width / 2, 8, 'АРХИПЕЛАГ ОТКРЫТИЙ', titleSize, '#164f49', true, 0.5)
-    this.text(width / 2, 34, 'ВОССТАНАВЛИВАЙ ОСТРОВА · СОБИРАЙ', 9, '#347b70', true, 0.5)
+    const titleX = (width - panelW) / 2
+    this.card(titleX, 5, panelW, 42, 0x9c5b2f, 0x63391f, 14)
+    this.hudObjects.push(this.add.rectangle(width / 2, 9, panelW - 20, 2, 0xd89a54, 0.8))
+    this.text(width / 2, 10, 'АРХИПЕЛАГ ОТКРЫТИЙ', titleSize, '#fff1c8', true, 0.5)
+    this.text(width / 2, 32, 'ВОССТАНАВЛИВАЙ ОСТРОВА', 8, '#f8dca8', true, 0.5)
 
-    const y = 54
-    this.card((width - panelW) / 2, y, panelW, 34, 0xfff8e6, 0xe6cf9c, 12)
+    const y = 53
+    this.card((width - panelW) / 2, y, panelW, 32, 0xfff8e6, 0xe6cf9c, 12)
     this.hudObjects.push(this.add.circle(width / 2 - panelW * 0.22, y + 17, 9, C.gold).setStrokeStyle(2, 0xe4a83b))
     this.text(width / 2 - panelW * 0.22 + 15, y + 8, this.state.wallet.coins.toLocaleString('ru-RU'), 14, '#805b25', true)
     this.hudObjects.push(this.add.star(width / 2 + panelW * 0.12, y + 17, 5, 5, 9, 0xf2c64f).setStrokeStyle(1, 0xd99e35))
@@ -152,29 +163,28 @@ export class BootScene extends Phaser.Scene {
   }
 
   private drawGenerators(width: number, panelW: number): void {
-    const y = 98
+    const y = 94
     const gap = 10
     const w = (panelW - gap) / 2
     GENERATOR_CONFIG.forEach((cfg, i) => {
       const x = (width - panelW) / 2 + i * (w + gap)
       const g = this.getGenerator(cfg.id)
-      this.card(x, y, w, 86, i === 0 ? 0xfff1d2 : 0xffe9d7, i === 0 ? 0xd8bd79 : 0xe1b18a, 16)
-      this.hudObjects.push(this.add.circle(x + 29, y + 31, 22, i === 0 ? 0xd9edb7 : 0xf7c2a6).setStrokeStyle(2, 0xffffff))
-      const icon = this.add.image(x + 29, y + 31, 'item_atlas', i === 0 ? 'flora_2' : 'fruit_3')
-        .setDisplaySize(38, 38)
-      this.hudObjects.push(icon)
+      this.card(x, y, w, 82, i === 0 ? 0xffedc4 : 0xffe2c9, i === 0 ? 0xd6a84f : 0xd89b67, 16)
+      this.hudObjects.push(this.add.circle(x + 29, y + 31, 23, i === 0 ? 0xd9edb7 : 0xf7c2a6).setStrokeStyle(2, 0xffffff))
+      if (i === 0) this.drawMiniChest(x + 29, y + 31)
+      else this.drawMiniBush(x + 29, y + 31)
       const name = i === 0 ? 'Семенной сундук' : 'Плодовый куст'
-      this.text(x + 58, y + 11, name, Math.min(12, w * 0.058), '#315d4d', true)
-      this.text(x + 58, y + 30, g.charges + ' из ' + g.maxCharges + ' зарядов', 10, '#63816d', true)
+      this.text(x + 58, y + 9, name, Math.min(12, w * 0.058), '#704327', true)
+      this.text(x + 58, y + 28, g.charges + ' / ' + g.maxCharges + ' зарядов', 10, '#806246', true)
       const barX = x + 58
-      const barY = y + 48
+      const barY = y + 46
       const barW = Math.max(25, w - 64)
       this.hudObjects.push(this.add.rectangle(barX + barW / 2, barY, barW, 6, 0xe3d5b3).setOrigin(0.5))
       this.hudObjects.push(this.add.rectangle(barX + (barW * g.charges / g.maxCharges) / 2, barY,
         Math.max(2, barW * g.charges / g.maxCharges), 6, i === 0 ? 0x70b56e : 0xe99a60).setOrigin(0.5))
       const wait = timeToNextCharge(g)
-      this.text(x + w / 2, y + 66, g.charges > 0 ? 'НАЖМИ, ЧТОБЫ ПОЛУЧИТЬ ПРЕДМЕТ' : 'ИДЁТ ПОДЗАРЯДКА', Math.min(8, w * 0.039), '#6e8068', true, 0.5)
-      const timerLabel = this.text(x + w / 2, y + 76, wait ? '+1 через ' + this.clock(wait) : 'все заряды готовы', 8, '#8a8064', false, 0.5)
+      this.text(x + w / 2, y + 62, g.charges > 0 ? 'НАЖМИ — ПОЛУЧИ ПРЕДМЕТ' : 'ИДЁТ ПОДЗАРЯДКА', Math.min(8, w * 0.039), '#795a36', true, 0.5)
+      const timerLabel = this.text(x + w / 2, y + 72, wait ? '+1 через ' + this.clock(wait) : 'заряды готовы', 8, '#94744e', false, 0.5)
       this.generatorTimerLabels.push({ id: cfg.id, label: timerLabel })
       const hit = this.add.rectangle(x + w / 2, y + 43, w, 82, 0xffffff, 0)
         .setInteractive({ useHandCursor: true })
@@ -185,16 +195,15 @@ export class BootScene extends Phaser.Scene {
 
   private drawHowToPlay(width: number, panelW: number): void {
     const x = (width - panelW) / 2
-    const y = 194
-    this.card(x, y, panelW, 42, 0xe5f3d4, 0xb7d39a, 13)
-    this.text(x + 12, y + 6, 'ТВОЯ ЗАДАЧА', 9, '#4d8052', true)
-    this.text(x + 12, y + 20, 'Нажми генератор → соедини 2 одинаковых → выполни заказ', Math.min(10, panelW * 0.025), '#315d4d', true)
+    const y = 181
+    this.card(x, y, panelW, 21, 0xffe7a9, 0xd7aa59, 10)
+    this.text(width / 2, y + 5, '1. ПОЛУЧИ ПРЕДМЕТ   2. ОБЪЕДИНИ   3. СДАЙ ЗАКАЗ', Math.min(9, panelW * 0.024), '#79502b', true, 0.5)
   }
 
   private drawOrders(width: number): void {
     const headingY = this.ordersY
-    this.text(16, headingY, 'ЗАКАЗЫ', 13, '#245b50', true)
-    this.text(width - 16, headingY + 2, 'Собирай предметы — получай монеты', 9, '#397d70', false, 1)
+    this.text(16, headingY, 'ЗАКАЗЫ', 13, '#fff2d0', true)
+    this.text(width - 16, headingY + 2, 'СОБЕРИ И ПОЛУЧИ НАГРАДУ', 8, '#fff0c8', true, 1)
 
     if (!this.state.orders.length) {
       this.card(12, headingY + 24, width - 24, 54, 0xfff5dc, 0xe4cf9f, 13)
@@ -209,33 +218,33 @@ export class BootScene extends Phaser.Scene {
   }
 
   private drawOrder(order: Order, index: number, width: number): void {
-    const y = this.ordersY + 24 + index * 58
+    const y = this.ordersY + 22 + index * 52
     const x = 12
     const w = width - 24
     const ready = hasOrderItems(order, this.state.board.cells)
     const req = order.requirements[0]
     const def = ITEM_TYPE_BY_ID.get(req.itemTypeId)
     const count = this.state.board.cells.filter(item => item?.itemTypeId === req.itemTypeId).length
-    this.card(x, y, w, 52, ready ? 0xffedc2 : 0xfff9eb, ready ? 0xc5ad68 : 0xe5d6b7, 14)
+    this.card(x, y, w, 47, ready ? 0xffd77b : 0xfff4db, ready ? 0xe5a93e : 0xd7b87d, 13)
 
     if (def) {
-      this.hudObjects.push(this.add.circle(x + 29, y + 26, 19, def.chain === 'flora' ? 0xd9edc9 : 0xf8d7c6))
-      const icon = this.add.image(x + 29, y + 26, 'item_atlas', def.id).setDisplaySize(34, 34)
+      this.hudObjects.push(this.add.circle(x + 29, y + 23, 18, def.chain === 'flora' ? 0xd9edc9 : 0xf8d7c6))
+      const icon = this.add.image(x + 29, y + 23, 'item_atlas', def.id).setDisplaySize(32, 32)
       this.hudObjects.push(icon)
     }
 
-    this.text(x + 56, y + 6, def?.name ?? 'Предмет', 11, '#31594c', true)
-    this.text(x + 56, y + 23, 'Собрано: ' + Math.min(count, req.quantity) + ' / ' + req.quantity, 9, '#6d806c', true)
-    this.text(x + 56, y + 37, '🪙 ' + order.coinReward + '   ⭐ ' + order.experienceReward, 9, '#9a763c', true)
+    this.text(x + 56, y + 4, def?.name ?? 'Предмет', 11, '#704327', true)
+    this.text(x + 56, y + 19, Math.min(count, req.quantity) + ' / ' + req.quantity + ' предметов', 9, '#896c4c', true)
+    this.text(x + 56, y + 32, '🪙 ' + order.coinReward + '   ⭐ ' + order.experienceReward, 9, '#a06b2c', true)
 
     const buttonX = x + w - 58
-    const button = this.add.rectangle(buttonX, y + 26, 62, 32, ready ? 0x5baf72 : 0xe2dfc9)
+    const button = this.add.rectangle(buttonX, y + 23, 62, 29, ready ? 0x70b74d : 0xd9cfb8)
       .setStrokeStyle(1.5, ready ? 0x438e5c : 0xc9c4aa)
       .setInteractive({ useHandCursor: true })
-    const label = this.text(buttonX, y + 20, ready ? 'СДАТЬ' : 'В РАБОТЕ',
-      8, ready ? '#ffffff' : '#829080', true, 0.5)
+    const label = this.text(buttonX, y + 17, ready ? 'СДАТЬ' : 'СОБИРАЙ',
+      8, ready ? '#ffffff' : '#927c5d', true, 0.5)
     button.on('pointerdown', () => this.deliverOrder(order.id))
-    const reject = this.add.text(x + w - 14, y + 4, '×', {
+    const reject = this.add.text(x + w - 14, y + 2, '×', {
       fontFamily: 'Arial', fontSize: '13px', color: '#b76f5a',
       backgroundColor: '#f5e1d3', padding: { x: 3, y: 1 },
     }).setOrigin(0.5).setInteractive({ useHandCursor: true })
@@ -251,14 +260,14 @@ export class BootScene extends Phaser.Scene {
     this.boardObjects.push(shadow)
 
     const island = this.add.graphics()
-    island.fillStyle(C.islandEdge, 1)
-    island.fillRoundedRect(this.boardX - 10, this.boardY - 10, boardWidth + 20, boardHeight + 20, 22)
-    island.fillStyle(0xe8c982, 1)
-    island.fillRoundedRect(this.boardX - 8, this.boardY - 12, boardWidth + 16, boardHeight + 16, 22)
-    island.fillStyle(0x9bd17c, 1)
-    island.fillRoundedRect(this.boardX - 3, this.boardY - 7, boardWidth + 6, boardHeight + 6, 18)
+    island.fillStyle(0x98633c, 1)
+    island.fillRoundedRect(this.boardX - 10, this.boardY - 10, boardWidth + 20, boardHeight + 20, 24)
+    island.fillStyle(0xe9bd75, 1)
+    island.fillRoundedRect(this.boardX - 8, this.boardY - 12, boardWidth + 16, boardHeight + 16, 23)
+    island.fillStyle(0x6da948, 1)
+    island.fillRoundedRect(this.boardX - 3, this.boardY - 7, boardWidth + 6, boardHeight + 6, 19)
     island.lineStyle(2, 0xffe8b8, 0.95)
-    island.strokeRoundedRect(this.boardX - 8, this.boardY - 12, boardWidth + 16, boardHeight + 16, 22)
+    island.strokeRoundedRect(this.boardX - 8, this.boardY - 12, boardWidth + 16, boardHeight + 16, 23)
     island.lineStyle(1, 0x6da967, 0.25)
     for (let i = 0; i < 7; i++) {
       const dx = this.boardX + 8 + i * (boardWidth - 16) / 6
@@ -269,9 +278,9 @@ export class BootScene extends Phaser.Scene {
     }
     this.boardObjects.push(island)
 
-    const boardTitle = this.add.text(this.scale.width / 2, this.boardY - 31, 'ТВОЯ ПОЛЯНА', {
+    const boardTitle = this.add.text(this.scale.width / 2, this.boardY - 29, 'ТВОЯ ПОЛЯНА', {
       fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: '13px',
-      color: '#1e6257', fontStyle: 'bold',
+      color: '#fff5d5', fontStyle: 'bold', stroke: '#4d7c3d', strokeThickness: 3,
     }).setOrigin(0.5)
     this.boardObjects.push(boardTitle)
 
@@ -280,11 +289,11 @@ export class BootScene extends Phaser.Scene {
       for (let x = 0; x < BOARD_SIZE; x++) {
         const px = this.boardX + x * (this.cellSize + this.gap)
         const py = this.boardY + y * (this.cellSize + this.gap)
-        tiles.fillStyle((x + y) % 2 === 0 ? 0xeaf4c9 : 0xe2efc1, 1)
+        tiles.fillStyle((x + y) % 2 === 0 ? 0x9cdb5c : 0x8dce4e, 1)
         tiles.fillRoundedRect(px, py + 1, this.cellSize, this.cellSize, 9)
-        tiles.lineStyle(1.4, 0xaac780, 0.95)
+        tiles.lineStyle(2, 0x5b9c3d, 0.95)
         tiles.strokeRoundedRect(px, py + 1, this.cellSize, this.cellSize, 9)
-        tiles.lineStyle(1, 0xffffff, 0.55)
+        tiles.lineStyle(1, 0xe9ffc1, 0.48)
         tiles.beginPath()
         tiles.moveTo(px + 7, py + 4)
         tiles.lineTo(px + this.cellSize - 7, py + 4)
@@ -295,6 +304,38 @@ export class BootScene extends Phaser.Scene {
     }
     this.boardObjects.push(tiles)
 
+  }
+
+  private drawMiniChest(x: number, y: number): void {
+    const g = this.add.graphics()
+    g.fillStyle(0x80502b, 1); g.fillRoundedRect(x - 16, y - 5, 32, 22, 5)
+    g.fillStyle(0xc9893e, 1); g.fillRoundedRect(x - 16, y - 11, 32, 17, 7)
+    g.lineStyle(2, 0xf5c96b, 1); g.strokeRoundedRect(x - 16, y - 11, 32, 17, 7)
+    g.fillStyle(0x6b4928, 1); g.fillRoundedRect(x - 3, y - 3, 6, 11, 2)
+    g.fillStyle(0xffdf82, 1); g.fillCircle(x, y + 1, 2)
+    this.hudObjects.push(g)
+  }
+
+  private drawMiniBush(x: number, y: number): void {
+    const g = this.add.graphics()
+    g.fillStyle(0x6c9d42, 1); g.fillRoundedRect(x - 3, y + 2, 6, 15, 2)
+    g.fillStyle(0x39864a, 1); g.fillCircle(x - 10, y - 2, 11); g.fillCircle(x + 2, y - 8, 13); g.fillCircle(x + 12, y + 1, 10)
+    g.fillStyle(0x72bd4e, 1); g.fillCircle(x - 12, y - 5, 5); g.fillCircle(x + 1, y - 12, 6); g.fillCircle(x + 11, y - 3, 5)
+    g.fillStyle(0xe94e54, 1); g.fillCircle(x - 8, y + 1, 3); g.fillCircle(x + 8, y - 5, 3); g.fillCircle(x + 2, y + 5, 3)
+    this.hudObjects.push(g)
+  }
+
+  private drawBottomNav(width: number, height: number): void {
+    const items = [{ icon: '🏝️', label: 'ОСТРОВ' }, { icon: '📖', label: 'АЛЬБОМ' }, { icon: '🧭', label: 'КАРТА' }, { icon: '🏆', label: 'ЦЕЛИ' }]
+    const y = height - 49
+    const w = Math.min(width - 22, 360)
+    const left = (width - w) / 2
+    this.card(left, y, w, 43, 0x9b5b30, 0x63391f, 14)
+    items.forEach((item, i) => {
+      const cx = left + (i + 0.5) * w / items.length
+      this.hudObjects.push(this.add.text(cx, y + 3, item.icon, { fontSize: '18px' }).setOrigin(0.5, 0))
+      this.text(cx, y + 26, item.label, 7, '#fff0c8', true, 0.5)
+    })
   }
 
   private drawItem(item: Item, px: number, py: number): void {
@@ -465,6 +506,7 @@ export class BootScene extends Phaser.Scene {
     this.drawGenerators(this.scale.width, panelW)
     this.drawHowToPlay(this.scale.width, panelW)
     this.drawOrders(this.scale.width)
+    this.drawBottomNav(this.scale.width, this.scale.height)
   }
 
   private refreshBoard(): void {
