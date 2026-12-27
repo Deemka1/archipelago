@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  base: './',
+  base: '/archipelago/',
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
