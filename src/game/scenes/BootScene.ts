@@ -30,7 +30,7 @@ export class BootScene extends Phaser.Scene {
     const atlas = this.textures.get('item_atlas')
     for (let level = 1; level <= 8; level++) {
       atlas.add(`flora_${level}`, 0, ((level - 1) % 4) * 96, Math.floor((level - 1) / 4) * 96, 96, 96)
-      atlas.add(`fruit_${level}`, 0, ((level + 7) % 4) * 96, (Math.floor((level + 7) / 4) + 2) * 96, 96, 96)
+      atlas.add(`fruit_${level}`, 0, ((level - 1) % 4) * 96, (Math.floor((level - 1) / 4) + 2) * 96, 96, 96)
     }
     this.state = loadGameState()
     this.cameras.main.setBackgroundColor(C.bg)
