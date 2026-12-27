@@ -15,7 +15,7 @@ export class BootScene extends Phaser.Scene{
   this.state=loadGameState();this.cameras.main.setBackgroundColor(C.bg)
   this.scale.on('resize',this.layout,this);this.input.on('dragstart',this.onDragStart,this);this.input.on('drag',this.onDrag,this);this.input.on('dragend',this.onDragEnd,this)
   this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>{this.scale.off('resize',this.layout,this);this.save()})
-  this.layout();this.time.addEvent({delay:250,loop:true,callback:this.tick,callbackScope:this})
+  this.layout();this.time.addEvent({delay:1000,loop:true,callback:this.tick,callbackScope:this})
   this.game.events.on('hidden',this.save,this);this.game.events.on('blur',this.save,this)
  }
  private layout():void{
@@ -38,10 +38,10 @@ export class BootScene extends Phaser.Scene{
   const hint=this.add.text(width/2,112,'Перетащи одинаковые предметы друг на друга — они объединятся',{fontFamily:'Arial',fontSize:Math.min(12,width*.032)+'px',color:C.muted,align:'center',wordWrap:{width:width-24}}).setOrigin(.5,0);this.hudObjects.push(hint)
  }
  private drawBoard():void{
-  for(let y=0;y<7;y++)for(let x=0;x<7;x++){
+  for(let y=0;y<BOARD_SIZE;y++)for(let x=0;x<BOARD_SIZE;x++){
    const px=this.boardX+x*(this.cellSize+this.gap),py=this.boardY+y*(this.cellSize+this.gap)
    const bg=this.add.rectangle(px,py,this.cellSize,this.cellSize,C.cell).setOrigin(0).setStrokeStyle(1,C.stroke);this.boardObjects.push(bg)
-   const item=this.state.board.cells[y*7+x];if(item)this.drawItem(item,px,py)
+   const item=this.state.board.cells[y*BOARD_SIZE+x];if(item)this.drawItem(item,px,py)
   }
  }
  private drawItem(item:Item,px:number,py:number):void{
@@ -63,7 +63,7 @@ export class BootScene extends Phaser.Scene{
   if(!this.dragging||this.dragging.view!==obj)return
   const from=this.dragging.from;this.dragging=undefined;const step=this.cellSize+this.gap
   const x=Math.floor((pointer.x-this.boardX)/step),y=Math.floor((pointer.y-this.boardY)/step)
-  const valid=x>=0&&y>=0&&x<7&&y<7,result=valid?moveOrMerge(this.state.board,from,{x,y}):'blocked'
+  const valid=x>=0&&y>=0&&x<BOARD_SIZE&&y<BOARD_SIZE,result=valid?moveOrMerge(this.state.board,from,{x,y}):'blocked'
   if(result==='merged')this.showMessage('Объединение! Новый уровень')
   else if(result==='blocked')this.showMessage('Перемещение невозможно')
   this.save();obj.destroy();this.refreshBoard()
@@ -79,7 +79,10 @@ export class BootScene extends Phaser.Scene{
   this.setGenerator(next);this.save();this.refreshBoard();this.refreshHud()
  }
  private tick():void{
-  const now=Date.now();this.state.generators=this.state.generators.map(g=>rechargeGenerator(g,now));this.refreshHud()
+  const now=Date.now();let changed=false
+  this.state.generators=this.state.generators.map(g=>{const next=rechargeGenerator(g,now);if(next.charges!==g.charges)changed=true;return next})
+  if(changed)this.save()
+  this.refreshHud()
  }
  private getGenerator(id:string):Generator{const g=this.state.generators.find(v=>v.id===id);if(!g)throw new Error('Generator missing');return g}
  private setGenerator(next:Generator):void{this.state.generators=this.state.generators.map(g=>g.id===next.id?next:g)}
