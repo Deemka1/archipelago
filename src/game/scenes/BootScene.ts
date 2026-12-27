@@ -20,6 +20,7 @@ export class BootScene extends Phaser.Scene {
   private gap = 4
   private boardX = 0
   private boardY = 0
+  private ordersY = 0
   private boardObjects: Phaser.GameObjects.GameObject[] = []
   private hudObjects: Phaser.GameObjects.GameObject[] = []
   private generatorTimerLabels: Array<{ id: string; label: Phaser.GameObjects.Text }> = []
@@ -67,15 +68,20 @@ export class BootScene extends Phaser.Scene {
     this.drawBackdrop(width, height)
 
     const panelW = Math.min(width - 24, 460)
-    const maxCellByWidth = Math.floor((width - 30 - this.gap * 6) / 7)
-    const maxCellByHeight = Math.floor((height - 458 - this.gap * 6) / 7)
-    this.cellSize = Math.max(30, Math.min(50, maxCellByWidth, maxCellByHeight))
+    const orderCount = Math.min(this.state.orders.length, ORDER_CONFIG.maxActiveOrders)
+    this.ordersY = 244
+    const orderCardsHeight = Math.max(1, orderCount) * 58
+    const boardTop = this.ordersY + 34 + orderCardsHeight + 48
+    const maxCellByWidth = Math.floor((width - 34 - this.gap * 6) / 7)
+    const maxCellByHeight = Math.floor((height - boardTop - 24 - this.gap * 6) / 7)
+    this.cellSize = Math.max(24, Math.min(50, maxCellByWidth, maxCellByHeight))
     const boardWidth = this.cellSize * 7 + this.gap * 6
     this.boardX = Math.floor((width - boardWidth) / 2)
-    this.boardY = Math.max(0, height - boardWidth - 15)
+    this.boardY = boardTop
 
     this.drawHeader(width, panelW)
     this.drawGenerators(width, panelW)
+    this.drawHowToPlay(width, panelW)
     this.drawOrders(width)
     this.drawBoard()
   }
@@ -138,55 +144,63 @@ export class BootScene extends Phaser.Scene {
     this.text(width / 2, 34, 'ВОССТАНАВЛИВАЙ ОСТРОВА · СОБИРАЙ', 9, '#347b70', true, 0.5)
 
     const y = 54
-    this.card((width - panelW) / 2, y, panelW, 38, C.panel, 0xe6cf9c, 13)
-    this.hudObjects.push(this.add.circle(width / 2 - panelW * 0.22, y + 19, 11, C.gold).setStrokeStyle(2, 0xe4a83b))
-    this.text(width / 2 - panelW * 0.22 + 17, y + 10, this.state.wallet.coins.toLocaleString('ru-RU'), 15, '#946322', true)
-    this.hudObjects.push(this.add.star(width / 2 + panelW * 0.12, y + 19, 5, 6, 11, 0xf2c64f).setStrokeStyle(1, 0xd99e35))
-    this.text(width / 2 + panelW * 0.12 + 13, y + 10, this.state.wallet.experience.toLocaleString('ru-RU'), 15, '#946322', true)
+    this.card((width - panelW) / 2, y, panelW, 34, 0xfff8e6, 0xe6cf9c, 12)
+    this.hudObjects.push(this.add.circle(width / 2 - panelW * 0.22, y + 17, 9, C.gold).setStrokeStyle(2, 0xe4a83b))
+    this.text(width / 2 - panelW * 0.22 + 15, y + 8, this.state.wallet.coins.toLocaleString('ru-RU'), 14, '#805b25', true)
+    this.hudObjects.push(this.add.star(width / 2 + panelW * 0.12, y + 17, 5, 5, 9, 0xf2c64f).setStrokeStyle(1, 0xd99e35))
+    this.text(width / 2 + panelW * 0.12 + 13, y + 8, this.state.wallet.experience.toLocaleString('ru-RU'), 14, '#805b25', true)
   }
 
   private drawGenerators(width: number, panelW: number): void {
-    const y = 102
+    const y = 98
     const gap = 10
     const w = (panelW - gap) / 2
     GENERATOR_CONFIG.forEach((cfg, i) => {
       const x = (width - panelW) / 2 + i * (w + gap)
       const g = this.getGenerator(cfg.id)
-      this.card(x, y, w, 91, i === 0 ? 0xfff0cf : 0xffe9cf, i === 0 ? 0xd8bd79 : 0xe1b18a, 15)
-      this.hudObjects.push(this.add.circle(x + 28, y + 29, 19, i === 0 ? 0xd9edb7 : 0xf7c2a6).setStrokeStyle(1.5, 0xffffff))
-      const icon = this.add.image(x + 28, y + 29, 'item_atlas', i === 0 ? 'flora_2' : 'fruit_3')
-        .setDisplaySize(31, 31)
+      this.card(x, y, w, 86, i === 0 ? 0xfff1d2 : 0xffe9d7, i === 0 ? 0xd8bd79 : 0xe1b18a, 16)
+      this.hudObjects.push(this.add.circle(x + 29, y + 31, 22, i === 0 ? 0xd9edb7 : 0xf7c2a6).setStrokeStyle(2, 0xffffff))
+      const icon = this.add.image(x + 29, y + 31, 'item_atlas', i === 0 ? 'flora_2' : 'fruit_3')
+        .setDisplaySize(38, 38)
       this.hudObjects.push(icon)
       const name = i === 0 ? 'Семенной сундук' : 'Плодовый куст'
-      this.text(x + 52, y + 14, name, Math.min(12, w * 0.061), '#315d4d', true)
-      this.text(x + 52, y + 34, g.charges + '/' + g.maxCharges + ' зарядов', 11, '#63816d', true)
-      const barX = x + 52
-      const barY = y + 53
+      this.text(x + 58, y + 11, name, Math.min(12, w * 0.058), '#315d4d', true)
+      this.text(x + 58, y + 30, g.charges + ' из ' + g.maxCharges + ' зарядов', 10, '#63816d', true)
+      const barX = x + 58
+      const barY = y + 48
       const barW = Math.max(25, w - 64)
       this.hudObjects.push(this.add.rectangle(barX + barW / 2, barY, barW, 6, 0xe3d5b3).setOrigin(0.5))
       this.hudObjects.push(this.add.rectangle(barX + (barW * g.charges / g.maxCharges) / 2, barY,
         Math.max(2, barW * g.charges / g.maxCharges), 6, i === 0 ? 0x70b56e : 0xe99a60).setOrigin(0.5))
       const wait = timeToNextCharge(g)
       const actionLabel = g.charges > 0 ? 'КОСНИСЬ, ЧТОБЫ СОЗДАТЬ' : 'ЗАРЯД ВОССТАНАВЛИВАЕТСЯ'
-      this.text(x + w / 2, y + 68, actionLabel, Math.min(8, w * 0.041), '#6e8068', true, 0.5)
-      const timerLabel = this.text(x + w / 2, y + 80, wait ? 'ещё ' + this.clock(wait) : 'запас готов', 8, '#8a8064', false, 0.5)
+      this.text(x + w / 2, y + 66, g.charges > 0 ? 'НАЖМИ, ЧТОБЫ ПОЛУЧИТЬ ПРЕДМЕТ' : 'ИДЁТ ПОДЗАРЯДКА', Math.min(8, w * 0.039), '#6e8068', true, 0.5)
+      const timerLabel = this.text(x + w / 2, y + 76, wait ? '+1 через ' + this.clock(wait) : 'все заряды готовы', 8, '#8a8064', false, 0.5)
       this.generatorTimerLabels.push({ id: cfg.id, label: timerLabel })
-      const hit = this.add.rectangle(x + w / 2, y + 45, w, 88, 0xffffff, 0)
+      const hit = this.add.rectangle(x + w / 2, y + 43, w, 82, 0xffffff, 0)
         .setInteractive({ useHandCursor: true })
       hit.on('pointerdown', () => this.useGenerator(cfg.id))
       this.hudObjects.push(hit)
     })
   }
 
+  private drawHowToPlay(width: number, panelW: number): void {
+    const x = (width - panelW) / 2
+    const y = 194
+    this.card(x, y, panelW, 42, 0xe5f3d4, 0xb7d39a, 13)
+    this.text(x + 12, y + 6, 'ТВОЯ ЗАДАЧА', 9, '#4d8052', true)
+    this.text(x + 12, y + 20, 'Нажми генератор → соедини 2 одинаковых → выполни заказ', Math.min(10, panelW * 0.025), '#315d4d', true)
+  }
+
   private drawOrders(width: number): void {
-    const headingY = 205
-    this.text(16, headingY, 'ЗАДАНИЯ', 13, '#245b50', true)
-    this.text(width - 16, headingY + 2, 'Выполняй и восстанавливай остров', 9, '#397d70', false, 1)
+    const headingY = this.ordersY
+    this.text(16, headingY, 'ЗАКАЗЫ', 13, '#245b50', true)
+    this.text(width - 16, headingY + 2, 'Собирай предметы — получай монеты', 9, '#397d70', false, 1)
 
     if (!this.state.orders.length) {
-      this.card(12, 228, width - 24, 51, 0xfff5dc, 0xe4cf9f, 13)
-      this.text(24, 238, 'Сначала создай предметы и объедини две одинаковые вещи.', 10, '#597769')
-      this.text(24, 254, 'Заказы откроются, когда появятся предметы 3 уровня.', 9, '#8a805e')
+      this.card(12, headingY + 24, width - 24, 54, 0xfff5dc, 0xe4cf9f, 13)
+      this.text(24, headingY + 34, 'Создай предметы и объедини две одинаковые вещи.', 10, '#597769')
+      this.text(24, headingY + 50, 'Заказы появятся после первых объединений.', 9, '#8a805e')
       return
     }
 
@@ -196,33 +210,33 @@ export class BootScene extends Phaser.Scene {
   }
 
   private drawOrder(order: Order, index: number, width: number): void {
-    const y = 225 + index * 49
+    const y = this.ordersY + 24 + index * 58
     const x = 12
     const w = width - 24
     const ready = hasOrderItems(order, this.state.board.cells)
     const req = order.requirements[0]
     const def = ITEM_TYPE_BY_ID.get(req.itemTypeId)
     const count = this.state.board.cells.filter(item => item?.itemTypeId === req.itemTypeId).length
-    this.card(x, y, w, 44, ready ? 0xfff3cf : 0xfff8e9, ready ? 0xc5ad68 : 0xe5d6b7, 12)
+    this.card(x, y, w, 52, ready ? 0xffedc2 : 0xfff9eb, ready ? 0xc5ad68 : 0xe5d6b7, 14)
 
     if (def) {
-      this.hudObjects.push(this.add.circle(x + 27, y + 22, 17, def.chain === 'flora' ? 0xd9edc9 : 0xf8d7c6))
-      const icon = this.add.image(x + 27, y + 22, 'item_atlas', def.id).setDisplaySize(30, 30)
+      this.hudObjects.push(this.add.circle(x + 29, y + 26, 19, def.chain === 'flora' ? 0xd9edc9 : 0xf8d7c6))
+      const icon = this.add.image(x + 29, y + 26, 'item_atlas', def.id).setDisplaySize(34, 34)
       this.hudObjects.push(icon)
     }
 
-    this.text(x + 51, y + 6, def?.name ?? 'Предмет', 11, '#31594c', true)
-    this.text(x + 51, y + 23, 'Нужно ' + req.quantity + ' · есть ' + Math.min(count, req.quantity), 9, '#7b8b72')
-    this.text(x + 51, y + 34, '🪙 ' + order.coinReward + '   ⭐ ' + order.experienceReward, 8, '#9a763c', true)
+    this.text(x + 56, y + 6, def?.name ?? 'Предмет', 11, '#31594c', true)
+    this.text(x + 56, y + 23, 'Собрано: ' + Math.min(count, req.quantity) + ' / ' + req.quantity, 9, '#6d806c', true)
+    this.text(x + 56, y + 37, '🪙 ' + order.coinReward + '   ⭐ ' + order.experienceReward, 9, '#9a763c', true)
 
-    const buttonX = x + w - 56
-    const button = this.add.rectangle(buttonX, y + 22, 54, 29, ready ? 0x5baf72 : 0xe2dfc9)
-      .setStrokeStyle(1, ready ? 0x438e5c : 0xc9c4aa)
+    const buttonX = x + w - 58
+    const button = this.add.rectangle(buttonX, y + 26, 62, 32, ready ? 0x5baf72 : 0xe2dfc9)
+      .setStrokeStyle(1.5, ready ? 0x438e5c : 0xc9c4aa)
       .setInteractive({ useHandCursor: true })
-    const label = this.text(buttonX, y + 16, ready ? 'СДАТЬ' : Math.min(count, req.quantity) + '/' + req.quantity,
-      9, ready ? '#ffffff' : '#829080', true, 0.5)
+    const label = this.text(buttonX, y + 20, ready ? 'СДАТЬ' : 'В РАБОТЕ',
+      8, ready ? '#ffffff' : '#829080', true, 0.5)
     button.on('pointerdown', () => this.deliverOrder(order.id))
-    const reject = this.add.text(x + w - 16, y + 4, '×', {
+    const reject = this.add.text(x + w - 14, y + 4, '×', {
       fontFamily: 'Arial', fontSize: '13px', color: '#b76f5a',
       backgroundColor: '#f5e1d3', padding: { x: 3, y: 1 },
     }).setOrigin(0.5).setInteractive({ useHandCursor: true })
@@ -256,8 +270,8 @@ export class BootScene extends Phaser.Scene {
     }
     this.boardObjects.push(island)
 
-    const boardTitle = this.add.text(this.scale.width / 2, this.boardY - 34, '🌿  ТВОЯ ПОЛЯНА  🌿', {
-      fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: '12px',
+    const boardTitle = this.add.text(this.scale.width / 2, this.boardY - 31, 'ТВОЯ ПОЛЯНА', {
+      fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: '13px',
       color: '#1e6257', fontStyle: 'bold',
     }).setOrigin(0.5)
     this.boardObjects.push(boardTitle)
@@ -267,11 +281,11 @@ export class BootScene extends Phaser.Scene {
       for (let x = 0; x < BOARD_SIZE; x++) {
         const px = this.boardX + x * (this.cellSize + this.gap)
         const py = this.boardY + y * (this.cellSize + this.gap)
-        tiles.fillStyle(0xeaf4c9, 1)
-        tiles.fillRoundedRect(px, py, this.cellSize, this.cellSize, 8)
-        tiles.lineStyle(1.2, 0xb5ce8b, 0.95)
-        tiles.strokeRoundedRect(px, py, this.cellSize, this.cellSize, 8)
-        tiles.lineStyle(1, 0xffffff, 0.4)
+        tiles.fillStyle((x + y) % 2 === 0 ? 0xeaf4c9 : 0xe2efc1, 1)
+        tiles.fillRoundedRect(px, py + 1, this.cellSize, this.cellSize, 9)
+        tiles.lineStyle(1.4, 0xaac780, 0.95)
+        tiles.strokeRoundedRect(px, py + 1, this.cellSize, this.cellSize, 9)
+        tiles.lineStyle(1, 0xffffff, 0.55)
         tiles.beginPath()
         tiles.moveTo(px + 7, py + 4)
         tiles.lineTo(px + this.cellSize - 7, py + 4)
@@ -447,8 +461,10 @@ export class BootScene extends Phaser.Scene {
     this.hudObjects.forEach(o => o.destroy())
     this.hudObjects = []
     this.generatorTimerLabels = []
-    this.drawHeader(this.scale.width, Math.min(this.scale.width - 24, 460))
-    this.drawGenerators(this.scale.width, Math.min(this.scale.width - 24, 460))
+    const panelW = Math.min(this.scale.width - 24, 460)
+    this.drawHeader(this.scale.width, panelW)
+    this.drawGenerators(this.scale.width, panelW)
+    this.drawHowToPlay(this.scale.width, panelW)
     this.drawOrders(this.scale.width)
   }
 
