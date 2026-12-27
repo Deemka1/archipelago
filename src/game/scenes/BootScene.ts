@@ -54,57 +54,79 @@ export class BootScene extends Phaser.Scene {
     this.children.removeAll(true)
     this.boardObjects = []
     this.hudObjects = []
-    const top = Math.min(330, Math.max(285, height * 0.34))
-    const available = Math.min(width - 28, height - top - 24)
+
+    // Keep the board anchored near the bottom and reserve a readable area for controls.
+    const available = Math.min(width - 28, Math.max(7 * 30 + this.gap * 6, height - 430))
     this.cellSize = Math.max(30, Math.floor((available - this.gap * 6) / 7))
     const boardWidth = this.cellSize * 7 + this.gap * 6
     this.boardX = Math.floor((width - boardWidth) / 2)
-    this.boardY = Math.max(top, Math.floor((height - boardWidth + top) / 2))
+    this.boardY = Math.max(0, height - boardWidth - 18)
+
     this.drawHud(width)
     this.drawBoard()
   }
 
   private drawHud(width: number): void {
     const title = this.add.text(width / 2, 8, 'АРХИПЕЛАГ ОТКРЫТИЙ', {
-      fontFamily: 'Arial', fontSize: Math.min(22, Math.max(15, width * 0.045)) + 'px',
+      fontFamily: 'Arial', fontSize: Math.min(22, Math.max(16, width * 0.047)) + 'px',
       color: C.text, fontStyle: 'bold',
     }).setOrigin(0.5, 0)
     this.hudObjects.push(title)
 
     const wallet = this.add.text(width / 2, 37,
       `🪙 ${this.state.wallet.coins} монет     ⭐ ${this.state.wallet.experience} опыта`,
-      { fontFamily: 'Arial', fontSize: '13px', color: C.gold, fontStyle: 'bold' },
+      { fontFamily: 'Arial', fontSize: '14px', color: C.gold, fontStyle: 'bold' },
     ).setOrigin(0.5, 0)
     this.hudObjects.push(wallet)
 
     const panelW = Math.min(width - 24, 440)
-    const gap = 10
-    const bw = (panelW - gap) / 2
+    const generatorGap = 10
+    const bw = (panelW - generatorGap) / 2
     const px = (width - panelW) / 2
     GENERATOR_CONFIG.forEach((cfg, i) => {
       const g = this.getGenerator(cfg.id)
-      const x = px + i * (bw + gap)
-      const bg = this.add.rectangle(x + bw / 2, 91, bw, 48, C.panel)
-        .setStrokeStyle(1, 0x52796b).setInteractive({ useHandCursor: true })
+      const x = px + i * (bw + generatorGap)
+      const bg = this.add.rectangle(x + bw / 2, 91, bw, 62, C.panel)
+        .setStrokeStyle(1.5, 0x668d78).setInteractive({ useHandCursor: true })
       const name = cfg.id === 'seed_chest' ? '🌱 Семенной сундук' : '🍓 Плодовый куст'
-      const t = this.add.text(x + bw / 2, 80, name, {
-        fontFamily: 'Arial', fontSize: Math.min(14, bw * 0.065) + 'px',
+      const t = this.add.text(x + bw / 2, 77, name, {
+        fontFamily: 'Arial', fontSize: Math.min(14, bw * 0.066) + 'px',
         color: C.text, fontStyle: 'bold',
       }).setOrigin(0.5)
-      const status = this.add.text(x + bw / 2, 103, this.status(g), {
-        fontFamily: 'Arial', fontSize: '10px', color: C.muted,
+      const status = this.add.text(x + bw / 2, 101, this.status(g), {
+        fontFamily: 'Arial', fontSize: Math.min(11, bw * 0.052) + 'px', color: C.muted,
+      }).setOrigin(0.5)
+      const action = this.add.text(x + bw / 2, 121, 'НАЖМИ, ЧТОБЫ ПОЛУЧИТЬ', {
+        fontFamily: 'Arial', fontSize: Math.min(8, bw * 0.038) + 'px',
+        color: '#b8d9bd', fontStyle: 'bold',
       }).setOrigin(0.5)
       bg.on('pointerdown', () => this.useGenerator(cfg.id))
-      this.hudObjects.push(bg, t, status)
+      t.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.useGenerator(cfg.id))
+      status.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.useGenerator(cfg.id))
+      action.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.useGenerator(cfg.id))
+      this.hudObjects.push(bg, t, status, action)
     })
 
-    const heading = this.add.text(14, 122, 'ЗАКАЗЫ', {
-      fontFamily: 'Arial', fontSize: '12px', color: C.gold, fontStyle: 'bold',
+    const tutorialBg = this.add.rectangle(width / 2, 170, panelW, 48, 0x1d4038)
+      .setStrokeStyle(1, 0x52796b)
+    const tutorialTitle = this.add.text(18, 151, 'КАК ИГРАТЬ', {
+      fontFamily: 'Arial', fontSize: '10px', color: C.gold, fontStyle: 'bold',
+    })
+    const tutorial = this.add.text(18, 164,
+      '1. Нажми на генератор.  2. Перетащи одинаковые предметы друг на друга.  3. Собери предмет из заказа и нажми «Сдать».',
+      { fontFamily: 'Arial', fontSize: '10px', color: C.text,
+        wordWrap: { width: width - 48 }, lineSpacing: 1 },
+    )
+    this.hudObjects.push(tutorialBg, tutorialTitle, tutorial)
+
+    const heading = this.add.text(14, 202, 'ЗАКАЗЫ  ·  собирай предметы и получай награды', {
+      fontFamily: 'Arial', fontSize: Math.min(11, width * 0.031) + 'px',
+      color: C.gold, fontStyle: 'bold',
     })
     this.hudObjects.push(heading)
 
     if (!this.state.orders.length) {
-      const empty = this.add.text(width / 2, 151, 'Объедини предметы до 3 уровня — появятся заказы', {
+      const empty = this.add.text(width / 2, 228, 'Объедини предметы до 3 уровня — появятся заказы', {
         fontFamily: 'Arial', fontSize: '11px', color: C.muted,
         wordWrap: { width: width - 28 }, align: 'center',
       }).setOrigin(0.5, 0)
@@ -115,38 +137,46 @@ export class BootScene extends Phaser.Scene {
       })
     }
 
-    const hint = this.add.text(width / 2, 286,
-      'Перетащи одинаковые предметы друг на друга — они объединятся',
-      { fontFamily: 'Arial', fontSize: Math.min(11, width * 0.03) + 'px', color: C.muted,
-        align: 'center', wordWrap: { width: width - 24 } },
+    const hasItems = this.state.board.cells.some(Boolean)
+    const hint = this.add.text(width / 2, 378,
+      hasItems
+        ? 'Перетащи предмет на такой же, чтобы улучшить его'
+        : 'Поле пустое? Нажми на один из генераторов выше',
+      { fontFamily: 'Arial', fontSize: Math.min(11, width * 0.03) + 'px',
+        color: '#c4d9c8', fontStyle: 'bold', align: 'center',
+        wordWrap: { width: width - 24 } },
     ).setOrigin(0.5, 0)
     this.hudObjects.push(hint)
   }
 
   private drawOrder(order: Order, index: number, width: number): void {
-    const y = 151 + index * 45
+    const y = 225 + index * 50
     const panelW = width - 28
     const ready = hasOrderItems(order, this.state.board.cells)
     const requirement = order.requirements.map(req => {
       const def = ITEM_TYPE_BY_ID.get(req.itemTypeId)
-      return `${def?.name ?? req.itemTypeId} ×${req.quantity}`
+      const count = this.state.board.cells.filter(item => item?.itemTypeId === req.itemTypeId).length
+      return `${def?.name ?? req.itemTypeId}  ${Math.min(count, req.quantity)}/${req.quantity}`
     }).join(', ')
-    const panel = this.add.rectangle(width / 2, y + 15, panelW, 39, C.panel)
-      .setStrokeStyle(1, 0x42675a)
-    const text = this.add.text(22, y - 1,
-      `${requirement}  ·  🪙 ${order.coinReward}  ⭐ ${order.experienceReward}`,
-      { fontFamily: 'Arial', fontSize: Math.min(11, width * 0.029) + 'px',
-        color: ready ? C.gold : C.text, fontStyle: ready ? 'bold' : 'normal',
-        wordWrap: { width: panelW - 105 } },
+    const panel = this.add.rectangle(width / 2, y + 17, panelW, 44, C.panel)
+      .setStrokeStyle(1.2, ready ? 0x8dbd83 : 0x42675a)
+    const text = this.add.text(22, y + 3,
+      `${requirement}\n🪙 ${order.coinReward} монет   ⭐ ${order.experienceReward} опыта`,
+      { fontFamily: 'Arial', fontSize: Math.min(11, width * 0.03) + 'px',
+        color: ready ? '#d9f0b4' : C.text, fontStyle: ready ? 'bold' : 'normal',
+        wordWrap: { width: panelW - 112 }, lineSpacing: 0 },
     ).setOrigin(0, 0)
-    const deliver = this.add.text(width - 73, y + 7, 'СДАТЬ', {
-      fontFamily: 'Arial', fontSize: '10px', color: ready ? '#a8e6b2' : '#71877d',
-      backgroundColor: '#244b3e', padding: { x: 5, y: 4 },
+    const deliver = this.add.text(width - 75, y + 17, 'СДАТЬ', {
+      fontFamily: 'Arial', fontSize: '11px',
+      color: ready ? '#eaffdc' : '#9aada2',
+      backgroundColor: ready ? '#356d4b' : '#30483e',
+      padding: { x: 7, y: 6 },
+      fontStyle: 'bold',
     }).setOrigin(0.5).setInteractive({ useHandCursor: true })
     deliver.on('pointerdown', () => this.deliverOrder(order.id))
-    const reject = this.add.text(width - 25, y + 7, '×', {
-      fontFamily: 'Arial', fontSize: '15px', color: '#f2a6a0',
-      backgroundColor: '#4b302e', padding: { x: 5, y: 1 },
+    const reject = this.add.text(width - 25, y + 17, '×', {
+      fontFamily: 'Arial', fontSize: '16px', color: '#f2b5a8',
+      backgroundColor: '#4b302e', padding: { x: 6, y: 3 },
     }).setOrigin(0.5).setInteractive({ useHandCursor: true })
     reject.on('pointerdown', () => this.rejectOrder(order.id))
     this.hudObjects.push(panel, text, deliver, reject)
@@ -167,10 +197,17 @@ export class BootScene extends Phaser.Scene {
   private drawItem(item: Item, px: number, py: number): void {
     const def = ITEM_TYPE_BY_ID.get(item.itemTypeId)
     if (!def) return
-    const size = Math.floor(this.cellSize * 0.72)
+    const size = Math.floor(this.cellSize * 0.68)
     const c = this.add.container(px + this.cellSize / 2, py + this.cellSize / 2)
     const icon = this.add.image(0, 0, 'item_atlas', def.id).setDisplaySize(size, size)
-    c.add(icon)
+    const badgeRadius = Math.max(6, Math.floor(size * 0.17))
+    const levelBadge = this.add.circle(size * 0.34, size * 0.34, badgeRadius, 0x173b34)
+      .setStrokeStyle(1, 0xd4e6a2)
+    const levelText = this.add.text(size * 0.34, size * 0.34, String(def.level), {
+      fontFamily: 'Arial', fontSize: Math.max(8, Math.floor(size * 0.25)) + 'px',
+      color: '#f8f2d5', fontStyle: 'bold',
+    }).setOrigin(0.5)
+    c.add([icon, levelBadge, levelText])
     c.setSize(size, size).setInteractive({ draggable: true, useHandCursor: true })
     this.input.setDraggable(c)
     c.setData('itemId', item.id)
