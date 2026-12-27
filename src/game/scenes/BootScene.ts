@@ -22,6 +22,7 @@ export class BootScene extends Phaser.Scene {
   private boardY = 0
   private boardObjects: Phaser.GameObjects.GameObject[] = []
   private hudObjects: Phaser.GameObjects.GameObject[] = []
+  private generatorTimerLabels: Array<{ id: string; label: Phaser.GameObjects.Text }> = []
   private message?: Phaser.GameObjects.Text
   private dragging?: { from: { x: number; y: number }; view: Phaser.GameObjects.Container }
 
@@ -60,6 +61,7 @@ export class BootScene extends Phaser.Scene {
     this.children.removeAll(true)
     this.boardObjects = []
     this.hudObjects = []
+    this.generatorTimerLabels = []
     this.message = undefined
 
     this.drawBackdrop(width, height)
@@ -82,14 +84,27 @@ export class BootScene extends Phaser.Scene {
     const g = this.add.graphics()
     g.fillStyle(C.sea, 1)
     g.fillRect(0, 0, width, height)
-    g.fillStyle(C.seaDeep, 0.24)
-    g.fillEllipse(width * 0.08, height * 0.42, width * 0.52, height * 0.22)
-    g.fillEllipse(width * 0.93, height * 0.68, width * 0.6, height * 0.26)
-    g.fillStyle(0xffffff, 0.15)
-    for (let i = 0; i < 9; i++) {
+    g.fillStyle(0x4ca99f, 0.24)
+    g.fillEllipse(width * 0.08, height * 0.42, width * 0.62, height * 0.22)
+    g.fillEllipse(width * 0.93, height * 0.68, width * 0.72, height * 0.26)
+    g.fillStyle(0xa6e0c6, 0.13)
+    g.fillEllipse(width * 0.78, height * 0.18, width * 0.46, height * 0.11)
+    g.fillEllipse(width * 0.2, height * 0.83, width * 0.55, height * 0.1)
+    g.lineStyle(2, 0xd4f2dc, 0.18)
+    for (let i = 0; i < 5; i++) {
+      const y = 95 + i * 118
+      g.beginPath()
+      g.moveTo(0, y)
+      g.lineTo(width * 0.24, y - 10)
+      g.lineTo(width * 0.55, y + 5)
+      g.lineTo(width, y - 7)
+      g.strokePath()
+    }
+    g.fillStyle(0xffffff, 0.2)
+    for (let i = 0; i < 13; i++) {
       const x = ((i * 83 + 31) % Math.max(1, width))
-      const y = 110 + ((i * 137) % Math.max(1, Math.floor(height * 0.72)))
-      g.fillCircle(x, y, 2 + (i % 3))
+      const y = 115 + ((i * 137) % Math.max(1, Math.floor(height * 0.72)))
+      g.fillCircle(x, y, 1.5 + (i % 3))
     }
   }
 
@@ -154,7 +169,8 @@ export class BootScene extends Phaser.Scene {
       const wait = timeToNextCharge(g)
       const actionLabel = g.charges > 0 ? 'КОСНИСЬ, ЧТОБЫ СОЗДАТЬ' : 'ЗАРЯД ВОССТАНАВЛИВАЕТСЯ'
       this.text(x + w / 2, y + 68, actionLabel, Math.min(8, w * 0.041), '#6e8068', true, 0.5)
-      if (wait) this.text(x + w / 2, y + 80, 'ещё ' + this.clock(wait), 8, '#8a8064', false, 0.5)
+      const timerLabel = this.text(x + w / 2, y + 80, wait ? 'ещё ' + this.clock(wait) : 'запас готов', 8, '#8a8064', false, 0.5)
+      this.generatorTimerLabels.push({ id: cfg.id, label: timerLabel })
       const hit = this.add.rectangle(x + w / 2, y + 45, w, 88, 0xffffff, 0)
         .setInteractive({ useHandCursor: true })
       hit.on('pointerdown', () => this.useGenerator(cfg.id))
@@ -224,13 +240,23 @@ export class BootScene extends Phaser.Scene {
     const island = this.add.graphics()
     island.fillStyle(C.islandEdge, 1)
     island.fillRoundedRect(this.boardX - 10, this.boardY - 10, boardWidth + 20, boardHeight + 20, 22)
-    island.fillStyle(C.island, 1)
+    island.fillStyle(0xe8c982, 1)
     island.fillRoundedRect(this.boardX - 8, this.boardY - 12, boardWidth + 16, boardHeight + 16, 22)
-    island.lineStyle(2, 0xffe8b8, 0.9)
+    island.fillStyle(0x9bd17c, 1)
+    island.fillRoundedRect(this.boardX - 3, this.boardY - 7, boardWidth + 6, boardHeight + 6, 18)
+    island.lineStyle(2, 0xffe8b8, 0.95)
     island.strokeRoundedRect(this.boardX - 8, this.boardY - 12, boardWidth + 16, boardHeight + 16, 22)
+    island.lineStyle(1, 0x6da967, 0.25)
+    for (let i = 0; i < 7; i++) {
+      const dx = this.boardX + 8 + i * (boardWidth - 16) / 6
+      island.beginPath()
+      island.moveTo(dx, this.boardY - 4)
+      island.lineTo(dx + 5, this.boardY + 3)
+      island.strokePath()
+    }
     this.boardObjects.push(island)
 
-    const boardTitle = this.add.text(this.scale.width / 2, this.boardY - 33, 'ТВОЙ ОСТРОВОК', {
+    const boardTitle = this.add.text(this.scale.width / 2, this.boardY - 34, '🌿  ТВОЯ ПОЛЯНА  🌿', {
       fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: '12px',
       color: '#1e6257', fontStyle: 'bold',
     }).setOrigin(0.5)
@@ -241,10 +267,15 @@ export class BootScene extends Phaser.Scene {
       for (let x = 0; x < BOARD_SIZE; x++) {
         const px = this.boardX + x * (this.cellSize + this.gap)
         const py = this.boardY + y * (this.cellSize + this.gap)
-        tiles.fillStyle(0xfff8e7, 1)
-        tiles.fillRoundedRect(px, py, this.cellSize, this.cellSize, 7)
-        tiles.lineStyle(1, C.cellStroke, 0.9)
-        tiles.strokeRoundedRect(px, py, this.cellSize, this.cellSize, 7)
+        tiles.fillStyle(0xeaf4c9, 1)
+        tiles.fillRoundedRect(px, py, this.cellSize, this.cellSize, 8)
+        tiles.lineStyle(1.2, 0xb5ce8b, 0.95)
+        tiles.strokeRoundedRect(px, py, this.cellSize, this.cellSize, 8)
+        tiles.lineStyle(1, 0xffffff, 0.4)
+        tiles.beginPath()
+        tiles.moveTo(px + 7, py + 4)
+        tiles.lineTo(px + this.cellSize - 7, py + 4)
+        tiles.strokePath()
         const item = this.state.board.cells[y * BOARD_SIZE + x]
         if (item) this.drawItem(item, px, py)
       }
@@ -385,8 +416,16 @@ export class BootScene extends Phaser.Scene {
       if (next.charges !== g.charges) changed = true
       return next
     })
-    if (changed) this.save()
-    this.refreshHud()
+    if (changed) {
+      this.save()
+      this.refreshHud()
+      return
+    }
+    this.generatorTimerLabels.forEach(({ id, label }) => {
+      const generator = this.getGenerator(id)
+      const wait = timeToNextCharge(generator, now)
+      label.setText(wait ? 'ещё ' + this.clock(wait) : 'запас готов')
+    })
   }
 
   private getGenerator(id: string): Generator {
@@ -407,6 +446,7 @@ export class BootScene extends Phaser.Scene {
   private refreshHud(): void {
     this.hudObjects.forEach(o => o.destroy())
     this.hudObjects = []
+    this.generatorTimerLabels = []
     this.drawHeader(this.scale.width, Math.min(this.scale.width - 24, 460))
     this.drawGenerators(this.scale.width, Math.min(this.scale.width - 24, 460))
     this.drawOrders(this.scale.width)
