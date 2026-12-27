@@ -7,12 +7,17 @@ import { completeOrder, createInitialOrders, hasOrderItems, refillOrders } from 
 import { loadGameState, saveGameState } from '../save/saveService'
 import type { GameState, Generator, Item, Order } from '../merge/types'
 
-const C = { bg: 0x102a2a, panel: 0x183a37, cell: 0x23443e, stroke: 0x42675a, text: '#f4e7c5', muted: '#a9c5b3', gold: '#f4d27a' }
+const C = {
+  sea: 0x78c9bd, seaDeep: 0x5bb4a8, island: 0xf2d69a, islandEdge: 0xd7b477,
+  panel: 0xfff5dc, panelShadow: 0x327c70, ink: '#24534b', muted: '#66877a',
+  green: 0x5aab70, greenDark: 0x347d58, gold: 0xf3bd4d, coral: 0xe87860,
+  cell: 0xf9e8bd, cellStroke: 0xd4bd86, white: '#fffdf4',
+}
 
 export class BootScene extends Phaser.Scene {
   private state!: GameState
-  private cellSize = 48
-  private gap = 5
+  private cellSize = 42
+  private gap = 4
   private boardX = 0
   private boardY = 0
   private boardObjects: Phaser.GameObjects.GameObject[] = []
@@ -29,11 +34,11 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     const atlas = this.textures.get('item_atlas')
     for (let level = 1; level <= 8; level++) {
-      atlas.add(`flora_${level}`, 0, ((level - 1) % 4) * 96, Math.floor((level - 1) / 4) * 96, 96, 96)
-      atlas.add(`fruit_${level}`, 0, ((level - 1) % 4) * 96, (Math.floor((level - 1) / 4) + 2) * 96, 96, 96)
+      atlas.add('flora_' + level, 0, ((level - 1) % 4) * 96, Math.floor((level - 1) / 4) * 96, 96, 96)
+      atlas.add('fruit_' + level, 0, ((level - 1) % 4) * 96, (Math.floor((level - 1) / 4) + 2) * 96, 96, 96)
     }
     this.state = loadGameState()
-    this.cameras.main.setBackgroundColor(C.bg)
+    this.cameras.main.setBackgroundColor(C.sea)
     if (!this.state.orders.length) this.state.orders = createInitialOrders(this.state.unlockedItemTypeIds)
     this.scale.on('resize', this.layout, this)
     this.input.on('dragstart', this.onDragStart, this)
@@ -50,165 +55,227 @@ export class BootScene extends Phaser.Scene {
   }
 
   private layout(): void {
-    const { width, height } = this.scale
+    const width = this.scale.width
+    const height = this.scale.height
     this.children.removeAll(true)
     this.boardObjects = []
     this.hudObjects = []
+    this.message = undefined
 
-    // Keep the board anchored near the bottom and reserve a readable area for controls.
-    const available = Math.min(width - 28, Math.max(7 * 30 + this.gap * 6, height - 430))
-    this.cellSize = Math.max(30, Math.floor((available - this.gap * 6) / 7))
+    this.drawBackdrop(width, height)
+
+    const panelW = Math.min(width - 24, 460)
+    const maxCellByWidth = Math.floor((width - 30 - this.gap * 6) / 7)
+    const maxCellByHeight = Math.floor((height - 458 - this.gap * 6) / 7)
+    this.cellSize = Math.max(30, Math.min(50, maxCellByWidth, maxCellByHeight))
     const boardWidth = this.cellSize * 7 + this.gap * 6
     this.boardX = Math.floor((width - boardWidth) / 2)
-    this.boardY = Math.max(0, height - boardWidth - 18)
+    this.boardY = Math.max(0, height - boardWidth - 15)
 
-    this.drawHud(width)
+    this.drawHeader(width, panelW)
+    this.drawGenerators(width, panelW)
+    this.drawOrders(width, panelW)
     this.drawBoard()
   }
 
-  private drawHud(width: number): void {
-    const title = this.add.text(width / 2, 8, 'АРХИПЕЛАГ ОТКРЫТИЙ', {
-      fontFamily: 'Arial', fontSize: Math.min(22, Math.max(16, width * 0.047)) + 'px',
-      color: C.text, fontStyle: 'bold',
-    }).setOrigin(0.5, 0)
-    this.hudObjects.push(title)
+  private drawBackdrop(width: number, height: number): void {
+    const g = this.add.graphics()
+    g.fillStyle(C.sea, 1)
+    g.fillRect(0, 0, width, height)
+    g.fillStyle(C.seaDeep, 0.24)
+    g.fillEllipse(width * 0.08, height * 0.42, width * 0.52, height * 0.22)
+    g.fillEllipse(width * 0.93, height * 0.68, width * 0.6, height * 0.26)
+    g.fillStyle(0xffffff, 0.15)
+    for (let i = 0; i < 9; i++) {
+      const x = ((i * 83 + 31) % Math.max(1, width))
+      const y = 110 + ((i * 137) % Math.max(1, Math.floor(height * 0.72)))
+      g.fillCircle(x, y, 2 + (i % 3))
+    }
+    this.hudObjects.push(g)
+  }
 
-    const wallet = this.add.text(width / 2, 37,
-      `🪙 ${this.state.wallet.coins} монет     ⭐ ${this.state.wallet.experience} опыта`,
-      { fontFamily: 'Arial', fontSize: '14px', color: C.gold, fontStyle: 'bold' },
-    ).setOrigin(0.5, 0)
-    this.hudObjects.push(wallet)
+  private card(x: number, y: number, w: number, h: number, fill: number, stroke: number, radius = 15): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics()
+    g.fillStyle(C.panelShadow, 0.16)
+    g.fillRoundedRect(x + 1, y + 4, w, h, radius)
+    g.fillStyle(fill, 1)
+    g.fillRoundedRect(x, y, w, h, radius)
+    g.lineStyle(1.5, stroke, 0.9)
+    g.strokeRoundedRect(x, y, w, h, radius)
+    this.hudObjects.push(g)
+    return g
+  }
 
-    const panelW = Math.min(width - 24, 440)
-    const generatorGap = 10
-    const bw = (panelW - generatorGap) / 2
-    const px = (width - panelW) / 2
+  private text(x: number, y: number, value: string, size: number, color: string, bold = false, originX = 0): Phaser.GameObjects.Text {
+    const t = this.add.text(x, y, value, {
+      fontFamily: 'Trebuchet MS, Arial, sans-serif',
+      fontSize: size + 'px',
+      color,
+      fontStyle: bold ? 'bold' : 'normal',
+      resolution: 2,
+    }).setOrigin(originX, 0)
+    this.hudObjects.push(t)
+    return t
+  }
+
+  private drawHeader(width: number, panelW: number): void {
+    const titleSize = Math.min(23, Math.max(18, width * 0.052))
+    this.text(width / 2, 8, 'АРХИПЕЛАГ ОТКРЫТИЙ', titleSize, '#164f49', true, 0.5)
+    this.text(width / 2, 34, 'ВОССТАНАВЛИВАЙ ОСТРОВА · СОБИРАЙ', 9, '#347b70', true, 0.5)
+
+    const y = 54
+    this.card((width - panelW) / 2, y, panelW, 38, C.panel, 0xe6cf9c, 13)
+    this.add.circle(width / 2 - panelW * 0.22, y + 19, 11, C.gold).setStrokeStyle(2, 0xe4a83b)
+    this.text(width / 2 - panelW * 0.22 + 17, y + 10, this.state.wallet.coins.toLocaleString('ru-RU'), 15, '#946322', true)
+    this.add.star(width / 2 + panelW * 0.12, y + 19, 5, 6, 11, 0xf2c64f).setStrokeStyle(1, 0xd99e35)
+    this.text(width / 2 + panelW * 0.12 + 13, y + 10, this.state.wallet.experience.toLocaleString('ru-RU'), 15, '#946322', true)
+  }
+
+  private drawGenerators(width: number, panelW: number): void {
+    const y = 102
+    const gap = 10
+    const w = (panelW - gap) / 2
     GENERATOR_CONFIG.forEach((cfg, i) => {
+      const x = (width - panelW) / 2 + i * (w + gap)
       const g = this.getGenerator(cfg.id)
-      const x = px + i * (bw + generatorGap)
-      const bg = this.add.rectangle(x + bw / 2, 91, bw, 62, C.panel)
-        .setStrokeStyle(1.5, 0x668d78).setInteractive({ useHandCursor: true })
-      const name = cfg.id === 'seed_chest' ? '🌱 Семенной сундук' : '🍓 Плодовый куст'
-      const t = this.add.text(x + bw / 2, 77, name, {
-        fontFamily: 'Arial', fontSize: Math.min(14, bw * 0.066) + 'px',
-        color: C.text, fontStyle: 'bold',
-      }).setOrigin(0.5)
-      const status = this.add.text(x + bw / 2, 101, this.status(g), {
-        fontFamily: 'Arial', fontSize: Math.min(11, bw * 0.052) + 'px', color: C.muted,
-      }).setOrigin(0.5)
-      const action = this.add.text(x + bw / 2, 121, 'НАЖМИ, ЧТОБЫ ПОЛУЧИТЬ', {
-        fontFamily: 'Arial', fontSize: Math.min(8, bw * 0.038) + 'px',
-        color: '#b8d9bd', fontStyle: 'bold',
-      }).setOrigin(0.5)
-      bg.on('pointerdown', () => this.useGenerator(cfg.id))
-      t.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.useGenerator(cfg.id))
-      status.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.useGenerator(cfg.id))
-      action.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.useGenerator(cfg.id))
-      this.hudObjects.push(bg, t, status, action)
+      this.card(x, y, w, 91, i === 0 ? 0xfff0cf : 0xffe9cf, i === 0 ? 0xd8bd79 : 0xe1b18a, 15)
+      this.add.circle(x + 28, y + 29, 19, i === 0 ? 0xd9edb7 : 0xf7c2a6).setStrokeStyle(1.5, 0xffffff)
+      const icon = this.add.image(x + 28, y + 29, 'item_atlas', i === 0 ? 'flora_2' : 'fruit_3')
+        .setDisplaySize(31, 31)
+      this.hudObjects.push(icon)
+      const name = i === 0 ? 'Семенной сундук' : 'Плодовый куст'
+      this.text(x + 52, y + 14, name, Math.min(12, w * 0.061), '#315d4d', true)
+      this.text(x + 52, y + 34, g.charges + '/' + g.maxCharges + ' зарядов', 11, '#63816d', true)
+      const barX = x + 52
+      const barY = y + 53
+      const barW = Math.max(25, w - 64)
+      this.add.rectangle(barX + barW / 2, barY, barW, 6, 0xe3d5b3).setOrigin(0.5)
+      this.add.rectangle(barX + (barW * g.charges / g.maxCharges) / 2, barY,
+        Math.max(2, barW * g.charges / g.maxCharges), 6, i === 0 ? 0x70b56e : 0xe99a60).setOrigin(0.5)
+      const wait = timeToNextCharge(g)
+      const actionLabel = g.charges > 0 ? 'КОСНИСЬ, ЧТОБЫ СОЗДАТЬ' : 'ЗАРЯД ВОССТАНАВЛИВАЕТСЯ'
+      this.text(x + w / 2, y + 68, actionLabel, Math.min(8, w * 0.041), '#6e8068', true, 0.5)
+      const timer = wait ? this.text(x + w / 2, y + 80, 'ещё ' + this.clock(wait), 8, '#8a8064', false, 0.5) : undefined
+      const hit = this.add.rectangle(x + w / 2, y + 45, w, 88, 0xffffff, 0)
+        .setInteractive({ useHandCursor: true })
+      hit.on('pointerdown', () => this.useGenerator(cfg.id))
+      this.hudObjects.push(hit)
+      if (timer) this.hudObjects.push(timer)
     })
+  }
 
-    const tutorialBg = this.add.rectangle(width / 2, 170, panelW, 48, 0x1d4038)
-      .setStrokeStyle(1, 0x52796b)
-    const tutorialTitle = this.add.text(18, 151, 'КАК ИГРАТЬ', {
-      fontFamily: 'Arial', fontSize: '10px', color: C.gold, fontStyle: 'bold',
-    })
-    const tutorial = this.add.text(18, 164,
-      '1. Нажми на генератор.  2. Перетащи одинаковые предметы друг на друга.  3. Собери предмет из заказа и нажми «Сдать».',
-      { fontFamily: 'Arial', fontSize: '10px', color: C.text,
-        wordWrap: { width: width - 48 }, lineSpacing: 1 },
-    )
-    this.hudObjects.push(tutorialBg, tutorialTitle, tutorial)
-
-    const heading = this.add.text(14, 202, 'ЗАКАЗЫ  ·  собирай предметы и получай награды', {
-      fontFamily: 'Arial', fontSize: Math.min(11, width * 0.031) + 'px',
-      color: C.gold, fontStyle: 'bold',
-    })
-    this.hudObjects.push(heading)
+  private drawOrders(width: number, panelW: number): void {
+    const headingY = 205
+    this.text(16, headingY, 'ЗАДАНИЯ', 13, '#245b50', true)
+    this.text(width - 16, headingY + 2, 'Выполняй и восстанавливай остров', 9, '#397d70', false, 1)
 
     if (!this.state.orders.length) {
-      const empty = this.add.text(width / 2, 228, 'Объедини предметы до 3 уровня — появятся заказы', {
-        fontFamily: 'Arial', fontSize: '11px', color: C.muted,
-        wordWrap: { width: width - 28 }, align: 'center',
-      }).setOrigin(0.5, 0)
-      this.hudObjects.push(empty)
-    } else {
-      this.state.orders.slice(0, ORDER_CONFIG.maxActiveOrders).forEach((order, index) => {
-        this.drawOrder(order, index, width)
-      })
+      this.card(12, 228, width - 24, 51, 0xfff5dc, 0xe4cf9f, 13)
+      this.text(24, 238, 'Сначала создай предметы и объедини две одинаковые вещи.', 10, '#597769')
+      this.text(24, 254, 'Заказы откроются, когда появятся предметы 3 уровня.', 9, '#8a805e')
+      return
     }
 
-    const hasItems = this.state.board.cells.some(Boolean)
-    const hint = this.add.text(width / 2, 378,
-      hasItems
-        ? 'Перетащи предмет на такой же, чтобы улучшить его'
-        : 'Поле пустое? Нажми на один из генераторов выше',
-      { fontFamily: 'Arial', fontSize: Math.min(11, width * 0.03) + 'px',
-        color: '#c4d9c8', fontStyle: 'bold', align: 'center',
-        wordWrap: { width: width - 24 } },
-    ).setOrigin(0.5, 0)
-    this.hudObjects.push(hint)
+    this.state.orders.slice(0, ORDER_CONFIG.maxActiveOrders).forEach((order, index) => {
+      this.drawOrder(order, index, width)
+    })
   }
 
   private drawOrder(order: Order, index: number, width: number): void {
-    const y = 225 + index * 50
-    const panelW = width - 28
+    const y = 225 + index * 49
+    const x = 12
+    const w = width - 24
     const ready = hasOrderItems(order, this.state.board.cells)
-    const requirement = order.requirements.map(req => {
-      const def = ITEM_TYPE_BY_ID.get(req.itemTypeId)
-      const count = this.state.board.cells.filter(item => item?.itemTypeId === req.itemTypeId).length
-      return `${def?.name ?? req.itemTypeId}  ${Math.min(count, req.quantity)}/${req.quantity}`
-    }).join(', ')
-    const panel = this.add.rectangle(width / 2, y + 17, panelW, 44, C.panel)
-      .setStrokeStyle(1.2, ready ? 0x8dbd83 : 0x42675a)
-    const text = this.add.text(22, y + 3,
-      `${requirement}\n🪙 ${order.coinReward} монет   ⭐ ${order.experienceReward} опыта`,
-      { fontFamily: 'Arial', fontSize: Math.min(11, width * 0.03) + 'px',
-        color: ready ? '#d9f0b4' : C.text, fontStyle: ready ? 'bold' : 'normal',
-        wordWrap: { width: panelW - 112 }, lineSpacing: 0 },
-    ).setOrigin(0, 0)
-    const deliver = this.add.text(width - 75, y + 17, 'СДАТЬ', {
-      fontFamily: 'Arial', fontSize: '11px',
-      color: ready ? '#eaffdc' : '#9aada2',
-      backgroundColor: ready ? '#356d4b' : '#30483e',
-      padding: { x: 7, y: 6 },
-      fontStyle: 'bold',
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true })
-    deliver.on('pointerdown', () => this.deliverOrder(order.id))
-    const reject = this.add.text(width - 25, y + 17, '×', {
-      fontFamily: 'Arial', fontSize: '16px', color: '#f2b5a8',
-      backgroundColor: '#4b302e', padding: { x: 6, y: 3 },
+    const req = order.requirements[0]
+    const def = ITEM_TYPE_BY_ID.get(req.itemTypeId)
+    const count = this.state.board.cells.filter(item => item?.itemTypeId === req.itemTypeId).length
+    this.card(x, y, w, 44, ready ? 0xfff3cf : 0xfff8e9, ready ? 0xc5ad68 : 0xe5d6b7, 12)
+
+    if (def) {
+      this.add.circle(x + 27, y + 22, 17, def.chain === 'flora' ? 0xd9edc9 : 0xf8d7c6)
+      const icon = this.add.image(x + 27, y + 22, 'item_atlas', def.id).setDisplaySize(30, 30)
+      this.hudObjects.push(icon)
+    }
+
+    this.text(x + 51, y + 6, def?.name ?? 'Предмет', 11, '#31594c', true)
+    this.text(x + 51, y + 23, 'Нужно ' + req.quantity + ' · есть ' + Math.min(count, req.quantity), 9, '#7b8b72')
+    this.text(x + 51, y + 34, '🪙 ' + order.coinReward + '   ⭐ ' + order.experienceReward, 8, '#9a763c', true)
+
+    const buttonX = x + w - 56
+    const button = this.add.rectangle(buttonX, y + 22, 54, 29, ready ? 0x5baf72 : 0xe2dfc9)
+      .setStrokeStyle(1, ready ? 0x438e5c : 0xc9c4aa)
+      .setInteractive({ useHandCursor: true })
+    const label = this.text(buttonX, y + 16, ready ? 'СДАТЬ' : Math.min(count, req.quantity) + '/' + req.quantity,
+      9, ready ? '#ffffff' : '#829080', true, 0.5)
+    button.on('pointerdown', () => this.deliverOrder(order.id))
+    const reject = this.add.text(x + w - 16, y + 4, '×', {
+      fontFamily: 'Arial', fontSize: '13px', color: '#b76f5a',
+      backgroundColor: '#f5e1d3', padding: { x: 3, y: 1 },
     }).setOrigin(0.5).setInteractive({ useHandCursor: true })
     reject.on('pointerdown', () => this.rejectOrder(order.id))
-    this.hudObjects.push(panel, text, deliver, reject)
+    this.hudObjects.push(button, label, reject)
   }
 
   private drawBoard(): void {
-    for (let y = 0; y < BOARD_SIZE; y++) for (let x = 0; x < BOARD_SIZE; x++) {
-      const px = this.boardX + x * (this.cellSize + this.gap)
-      const py = this.boardY + y * (this.cellSize + this.gap)
-      const bg = this.add.rectangle(px, py, this.cellSize, this.cellSize, C.cell)
-        .setOrigin(0).setStrokeStyle(1, C.stroke)
-      this.boardObjects.push(bg)
-      const item = this.state.board.cells[y * BOARD_SIZE + x]
-      if (item) this.drawItem(item, px, py)
+    const boardWidth = this.cellSize * 7 + this.gap * 6
+    const boardHeight = boardWidth
+    const shadow = this.add.ellipse(this.boardX + boardWidth / 2, this.boardY + boardHeight - 1,
+      boardWidth + 26, 22, 0x286f65, 0.22)
+    this.boardObjects.push(shadow)
+
+    const island = this.add.graphics()
+    island.fillStyle(C.islandEdge, 1)
+    island.fillRoundedRect(this.boardX - 10, this.boardY - 10, boardWidth + 20, boardHeight + 20, 22)
+    island.fillStyle(C.island, 1)
+    island.fillRoundedRect(this.boardX - 8, this.boardY - 12, boardWidth + 16, boardHeight + 16, 22)
+    island.lineStyle(2, 0xffe8b8, 0.9)
+    island.strokeRoundedRect(this.boardX - 8, this.boardY - 12, boardWidth + 16, boardHeight + 16, 22)
+    this.boardObjects.push(island)
+
+    const boardTitle = this.add.text(this.scale.width / 2, this.boardY - 33, 'ТВОЙ ОСТРОВОК', {
+      fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: '12px',
+      color: '#1e6257', fontStyle: 'bold',
+    }).setOrigin(0.5)
+    this.boardObjects.push(boardTitle)
+
+    const tiles = this.add.graphics()
+    for (let y = 0; y < BOARD_SIZE; y++) {
+      for (let x = 0; x < BOARD_SIZE; x++) {
+        const px = this.boardX + x * (this.cellSize + this.gap)
+        const py = this.boardY + y * (this.cellSize + this.gap)
+        tiles.fillStyle(0xfff8e7, 1)
+        tiles.fillRoundedRect(px, py, this.cellSize, this.cellSize, 7)
+        tiles.lineStyle(1, C.cellStroke, 0.9)
+        tiles.strokeRoundedRect(px, py, this.cellSize, this.cellSize, 7)
+        const item = this.state.board.cells[y * BOARD_SIZE + x]
+        if (item) this.drawItem(item, px, py)
+      }
     }
+    this.boardObjects.push(tiles)
+
+    const hint = this.add.text(this.scale.width / 2, this.boardY + boardHeight + 22,
+      'Перетащи одинаковые предметы друг на друга', {
+        fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: '10px',
+        color: '#27675d', fontStyle: 'bold',
+      }).setOrigin(0.5, 0)
+    this.boardObjects.push(hint)
   }
 
   private drawItem(item: Item, px: number, py: number): void {
     const def = ITEM_TYPE_BY_ID.get(item.itemTypeId)
     if (!def) return
-    const size = Math.floor(this.cellSize * 0.68)
+    const size = Math.floor(this.cellSize * 0.88)
     const c = this.add.container(px + this.cellSize / 2, py + this.cellSize / 2)
-    const icon = this.add.image(0, 0, 'item_atlas', def.id).setDisplaySize(size, size)
-    const badgeRadius = Math.max(6, Math.floor(size * 0.17))
-    const levelBadge = this.add.circle(size * 0.34, size * 0.34, badgeRadius, 0x173b34)
-      .setStrokeStyle(1, 0xd4e6a2)
-    const levelText = this.add.text(size * 0.34, size * 0.34, String(def.level), {
-      fontFamily: 'Arial', fontSize: Math.max(8, Math.floor(size * 0.25)) + 'px',
-      color: '#f8f2d5', fontStyle: 'bold',
+    const icon = this.add.image(0, -1, 'item_atlas', def.id).setDisplaySize(size, size)
+    const badge = this.add.circle(size * 0.34, size * 0.34, Math.max(5, size * 0.105), 0x397d5c)
+      .setStrokeStyle(1, 0xfff1c7)
+    const level = this.add.text(size * 0.34, size * 0.34, String(def.level), {
+      fontFamily: 'Arial', fontSize: Math.max(7, Math.floor(size * 0.13)) + 'px',
+      color: '#ffffff', fontStyle: 'bold',
     }).setOrigin(0.5)
-    c.add([icon, levelBadge, levelText])
-    c.setSize(size, size).setInteractive({ draggable: true, useHandCursor: true })
+    c.add([icon, badge, level])
+    c.setSize(this.cellSize * 0.9, this.cellSize * 0.9)
+      .setInteractive({ draggable: true, useHandCursor: true })
     this.input.setDraggable(c)
     c.setData('itemId', item.id)
     c.setData('fromX', item.position?.x ?? 0)
@@ -222,7 +289,7 @@ export class BootScene extends Phaser.Scene {
     const item = this.state.board.cells.find(v => v?.id === id)
     if (!item?.position) return
     this.dragging = { from: { ...item.position }, view: obj }
-    obj.setDepth(100).setScale(1.08)
+    obj.setDepth(100).setScale(1.1)
   }
 
   private onDrag(_p: Phaser.Input.Pointer, obj: Phaser.GameObjects.GameObject, x: number, y: number): void {
@@ -246,11 +313,11 @@ export class BootScene extends Phaser.Scene {
         const bonus = getMergeExperience(definition.level)
         if (bonus) {
           this.state.wallet.experience += bonus
-          this.showMessage(`Объединение! +${bonus} опыта`)
-        } else this.showMessage('Объединение! Новый уровень')
+          this.showMessage('Объединение! +' + bonus + ' опыта')
+        } else this.showMessage('Отлично! Новый уровень')
       }
       this.ensureOrders()
-    } else if (result === 'blocked') this.showMessage('Перемещение невозможно')
+    } else if (result === 'blocked') this.showMessage('Сюда нельзя — попробуй пустую клетку или такой же предмет')
     this.save()
     obj.destroy()
     this.refreshBoard()
@@ -261,9 +328,9 @@ export class BootScene extends Phaser.Scene {
     const now = Date.now()
     const g = rechargeGenerator(this.getGenerator(id), now)
     const free = findFreeCells(this.state.board)
-    if (!free.length) { this.showMessage('Поле заполнено'); return }
+    if (!free.length) { this.showMessage('Остров заполнен — объедини несколько предметов'); return }
     if (!g.charges) {
-      this.showMessage('Генератор перезаряжается')
+      this.showMessage('Генератор заряжается. Скоро будет новый предмет!')
       this.setGenerator(g)
       this.refreshHud()
       return
@@ -275,7 +342,7 @@ export class BootScene extends Phaser.Scene {
     const drop = rollGeneratorDrop(cfg.type)
     const cell = free[Math.floor(Math.random() * free.length)]
     addItem(this.state.board, createItem(drop.chain, drop.level, cell.x, cell.y), cell.x, cell.y)
-    this.state.unlockedItemTypeIds = [...new Set([...this.state.unlockedItemTypeIds, `${drop.chain}_${drop.level}`])]
+    this.state.unlockedItemTypeIds = [...new Set([...this.state.unlockedItemTypeIds, drop.chain + '_' + drop.level])]
     this.setGenerator(next)
     this.ensureOrders()
     this.save()
@@ -293,12 +360,12 @@ export class BootScene extends Phaser.Scene {
     const order = this.state.orders.find(value => value.id === id)
     if (!order) return
     const result = completeOrder(order, this.state.board.cells)
-    if (!result) { this.showMessage('Пока не хватает предметов для заказа'); return }
+    if (!result) { this.showMessage('Собери нужные предметы — тогда заказ можно будет сдать'); return }
     this.state.board.cells = result.items
     this.state.wallet.coins += result.coins
     this.state.wallet.experience += result.experience
     this.state.orders = refillOrders(this.state.orders.filter(value => value.id !== id), this.state.unlockedItemTypeIds)
-    this.showMessage(`Заказ выполнен: +${result.coins} монет, +${result.experience} опыта`)
+    this.showMessage('Заказ выполнен! +' + result.coins + ' монет · +' + result.experience + ' опыта')
     this.save()
     this.refreshBoard()
     this.refreshHud()
@@ -308,7 +375,7 @@ export class BootScene extends Phaser.Scene {
     const now = Date.now()
     if (now - this.state.lastOrderRefreshAt < ORDER_CONFIG.rejectCooldownMs) {
       const remaining = Math.ceil((ORDER_CONFIG.rejectCooldownMs - (now - this.state.lastOrderRefreshAt)) / 1000)
-      this.showMessage(`Обновление заказов через ${remaining} сек.`)
+      this.showMessage('Новый заказ можно взять через ' + remaining + ' сек.')
       return
     }
     if (!this.state.orders.some(order => order.id === id)) return
@@ -340,20 +407,17 @@ export class BootScene extends Phaser.Scene {
     this.state.generators = this.state.generators.map(g => g.id === next.id ? next : g)
   }
 
-  private status(g: Generator): string {
-    const ms = timeToNextCharge(g)
-    return `Заряды: ${g.charges}/${g.maxCharges}${ms ? ' · +1 через ' + this.clock(ms) : ' · готов'}`
-  }
-
   private clock(ms: number): string {
     const s = Math.ceil(ms / 1000)
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
   }
 
   private refreshHud(): void {
     this.hudObjects.forEach(o => o.destroy())
     this.hudObjects = []
-    this.drawHud(this.scale.width)
+    this.drawHeader(this.scale.width, Math.min(this.scale.width - 24, 460))
+    this.drawGenerators(this.scale.width, Math.min(this.scale.width - 24, 460))
+    this.drawOrders(this.scale.width, Math.min(this.scale.width - 24, 460))
   }
 
   private refreshBoard(): void {
@@ -362,13 +426,14 @@ export class BootScene extends Phaser.Scene {
     this.drawBoard()
   }
 
-  private showMessage(text: string): void {
+  private showMessage(value: string): void {
     this.message?.destroy()
-    this.message = this.add.text(this.scale.width / 2, this.boardY - 8, text, {
-      fontFamily: 'Arial', fontSize: '13px', color: '#ffe6a8',
-      backgroundColor: '#183a37', padding: { x: 10, y: 6 },
+    this.message = this.add.text(this.scale.width / 2, this.boardY - 19, value, {
+      fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: '11px',
+      color: '#ffffff', backgroundColor: '#276d62',
+      padding: { x: 12, y: 7 }, fontStyle: 'bold',
     }).setOrigin(0.5, 1).setDepth(200)
-    this.time.delayedCall(1800, () => this.message?.destroy())
+    this.time.delayedCall(1900, () => this.message?.destroy())
   }
 
   private save(): void { if (this.state) saveGameState(this.state) }
