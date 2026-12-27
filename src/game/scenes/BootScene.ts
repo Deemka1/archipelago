@@ -22,7 +22,16 @@ export class BootScene extends Phaser.Scene {
 
   constructor() { super('BootScene') }
 
+  preload(): void {
+    this.load.svg('item_atlas', 'items/item_atlas.svg', { width: 384, height: 384 })
+  }
+
   create(): void {
+    const atlas = this.textures.get('item_atlas')
+    for (let level = 1; level <= 8; level++) {
+      atlas.add(`flora_${level}`, 0, ((level - 1) % 4) * 96, Math.floor((level - 1) / 4) * 96, 96, 96)
+      atlas.add(`fruit_${level}`, 0, ((level + 7) % 4) * 96, (Math.floor((level + 7) / 4) + 2) * 96, 96, 96)
+    }
     this.state = loadGameState()
     this.cameras.main.setBackgroundColor(C.bg)
     if (!this.state.orders.length) this.state.orders = createInitialOrders(this.state.unlockedItemTypeIds)
@@ -158,18 +167,11 @@ export class BootScene extends Phaser.Scene {
   private drawItem(item: Item, px: number, py: number): void {
     const def = ITEM_TYPE_BY_ID.get(item.itemTypeId)
     if (!def) return
-    const color = Phaser.Display.Color.HexStringToColor(def.imagePath).color
-    const size = this.cellSize - 8
+    const size = this.cellSize - 7
     const c = this.add.container(px + this.cellSize / 2, py + this.cellSize / 2)
-    c.add([
-      this.add.rectangle(0, 0, size, size, color).setStrokeStyle(2, 0xffffff, 0.35),
-      this.add.text(0, -2, String(def.level), {
-        fontFamily: 'Arial', fontSize: Math.max(15, this.cellSize * 0.36) + 'px',
-        color: '#fff', fontStyle: 'bold',
-      }).setOrigin(0.5),
-      this.add.text(0, this.cellSize * 0.22, def.chain === 'flora' ? '🌿' : '🍒',
-        { fontSize: Math.max(10, this.cellSize * 0.18) + 'px' }).setOrigin(0.5),
-    ])
+    const icon = this.add.image(0, 0, 'item_atlas', def.id).setDisplaySize(size, size)
+    icon.setScale(1 + (def.level - 1) * 0.012)
+    c.add(icon)
     c.setSize(size, size).setInteractive({ draggable: true, useHandCursor: true })
     this.input.setDraggable(c)
     c.setData('itemId', item.id)
