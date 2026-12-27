@@ -74,7 +74,7 @@ export class BootScene extends Phaser.Scene {
 
     this.drawHeader(width, panelW)
     this.drawGenerators(width, panelW)
-    this.drawOrders(width, panelW)
+    this.drawOrders(width)
     this.drawBoard()
   }
 
@@ -91,7 +91,6 @@ export class BootScene extends Phaser.Scene {
       const y = 110 + ((i * 137) % Math.max(1, Math.floor(height * 0.72)))
       g.fillCircle(x, y, 2 + (i % 3))
     }
-    this.hudObjects.push(g)
   }
 
   private card(x: number, y: number, w: number, h: number, fill: number, stroke: number, radius = 15): Phaser.GameObjects.Graphics {
@@ -125,9 +124,9 @@ export class BootScene extends Phaser.Scene {
 
     const y = 54
     this.card((width - panelW) / 2, y, panelW, 38, C.panel, 0xe6cf9c, 13)
-    this.add.circle(width / 2 - panelW * 0.22, y + 19, 11, C.gold).setStrokeStyle(2, 0xe4a83b)
+    this.hudObjects.push(this.add.circle(width / 2 - panelW * 0.22, y + 19, 11, C.gold).setStrokeStyle(2, 0xe4a83b))
     this.text(width / 2 - panelW * 0.22 + 17, y + 10, this.state.wallet.coins.toLocaleString('ru-RU'), 15, '#946322', true)
-    this.add.star(width / 2 + panelW * 0.12, y + 19, 5, 6, 11, 0xf2c64f).setStrokeStyle(1, 0xd99e35)
+    this.hudObjects.push(this.add.star(width / 2 + panelW * 0.12, y + 19, 5, 6, 11, 0xf2c64f).setStrokeStyle(1, 0xd99e35))
     this.text(width / 2 + panelW * 0.12 + 13, y + 10, this.state.wallet.experience.toLocaleString('ru-RU'), 15, '#946322', true)
   }
 
@@ -139,7 +138,7 @@ export class BootScene extends Phaser.Scene {
       const x = (width - panelW) / 2 + i * (w + gap)
       const g = this.getGenerator(cfg.id)
       this.card(x, y, w, 91, i === 0 ? 0xfff0cf : 0xffe9cf, i === 0 ? 0xd8bd79 : 0xe1b18a, 15)
-      this.add.circle(x + 28, y + 29, 19, i === 0 ? 0xd9edb7 : 0xf7c2a6).setStrokeStyle(1.5, 0xffffff)
+      this.hudObjects.push(this.add.circle(x + 28, y + 29, 19, i === 0 ? 0xd9edb7 : 0xf7c2a6).setStrokeStyle(1.5, 0xffffff))
       const icon = this.add.image(x + 28, y + 29, 'item_atlas', i === 0 ? 'flora_2' : 'fruit_3')
         .setDisplaySize(31, 31)
       this.hudObjects.push(icon)
@@ -149,9 +148,9 @@ export class BootScene extends Phaser.Scene {
       const barX = x + 52
       const barY = y + 53
       const barW = Math.max(25, w - 64)
-      this.add.rectangle(barX + barW / 2, barY, barW, 6, 0xe3d5b3).setOrigin(0.5)
-      this.add.rectangle(barX + (barW * g.charges / g.maxCharges) / 2, barY,
-        Math.max(2, barW * g.charges / g.maxCharges), 6, i === 0 ? 0x70b56e : 0xe99a60).setOrigin(0.5)
+      this.hudObjects.push(this.add.rectangle(barX + barW / 2, barY, barW, 6, 0xe3d5b3).setOrigin(0.5))
+      this.hudObjects.push(this.add.rectangle(barX + (barW * g.charges / g.maxCharges) / 2, barY,
+        Math.max(2, barW * g.charges / g.maxCharges), 6, i === 0 ? 0x70b56e : 0xe99a60).setOrigin(0.5))
       const wait = timeToNextCharge(g)
       const actionLabel = g.charges > 0 ? 'КОСНИСЬ, ЧТОБЫ СОЗДАТЬ' : 'ЗАРЯД ВОССТАНАВЛИВАЕТСЯ'
       this.text(x + w / 2, y + 68, actionLabel, Math.min(8, w * 0.041), '#6e8068', true, 0.5)
@@ -160,11 +159,10 @@ export class BootScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true })
       hit.on('pointerdown', () => this.useGenerator(cfg.id))
       this.hudObjects.push(hit)
-      if (timer) this.hudObjects.push(timer)
     })
   }
 
-  private drawOrders(width: number, panelW: number): void {
+  private drawOrders(width: number): void {
     const headingY = 205
     this.text(16, headingY, 'ЗАДАНИЯ', 13, '#245b50', true)
     this.text(width - 16, headingY + 2, 'Выполняй и восстанавливай остров', 9, '#397d70', false, 1)
@@ -192,7 +190,7 @@ export class BootScene extends Phaser.Scene {
     this.card(x, y, w, 44, ready ? 0xfff3cf : 0xfff8e9, ready ? 0xc5ad68 : 0xe5d6b7, 12)
 
     if (def) {
-      this.add.circle(x + 27, y + 22, 17, def.chain === 'flora' ? 0xd9edc9 : 0xf8d7c6)
+      this.hudObjects.push(this.add.circle(x + 27, y + 22, 17, def.chain === 'flora' ? 0xd9edc9 : 0xf8d7c6))
       const icon = this.add.image(x + 27, y + 22, 'item_atlas', def.id).setDisplaySize(30, 30)
       this.hudObjects.push(icon)
     }
@@ -253,12 +251,6 @@ export class BootScene extends Phaser.Scene {
     }
     this.boardObjects.push(tiles)
 
-    const hint = this.add.text(this.scale.width / 2, this.boardY + boardHeight + 22,
-      'Перетащи одинаковые предметы друг на друга', {
-        fontFamily: 'Trebuchet MS, Arial, sans-serif', fontSize: '10px',
-        color: '#27675d', fontStyle: 'bold',
-      }).setOrigin(0.5, 0)
-    this.boardObjects.push(hint)
   }
 
   private drawItem(item: Item, px: number, py: number): void {
@@ -417,7 +409,7 @@ export class BootScene extends Phaser.Scene {
     this.hudObjects = []
     this.drawHeader(this.scale.width, Math.min(this.scale.width - 24, 460))
     this.drawGenerators(this.scale.width, Math.min(this.scale.width - 24, 460))
-    this.drawOrders(this.scale.width, Math.min(this.scale.width - 24, 460))
+    this.drawOrders(this.scale.width)
   }
 
   private refreshBoard(): void {
