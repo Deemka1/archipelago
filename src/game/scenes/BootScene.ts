@@ -173,7 +173,6 @@ export class BootScene extends Phaser.Scene {
       this.hudObjects.push(this.add.rectangle(barX + (barW * g.charges / g.maxCharges) / 2, barY,
         Math.max(2, barW * g.charges / g.maxCharges), 6, i === 0 ? 0x70b56e : 0xe99a60).setOrigin(0.5))
       const wait = timeToNextCharge(g)
-      const actionLabel = g.charges > 0 ? 'КОСНИСЬ, ЧТОБЫ СОЗДАТЬ' : 'ЗАРЯД ВОССТАНАВЛИВАЕТСЯ'
       this.text(x + w / 2, y + 66, g.charges > 0 ? 'НАЖМИ, ЧТОБЫ ПОЛУЧИТЬ ПРЕДМЕТ' : 'ИДЁТ ПОДЗАРЯДКА', Math.min(8, w * 0.039), '#6e8068', true, 0.5)
       const timerLabel = this.text(x + w / 2, y + 76, wait ? '+1 через ' + this.clock(wait) : 'все заряды готовы', 8, '#8a8064', false, 0.5)
       this.generatorTimerLabels.push({ id: cfg.id, label: timerLabel })
