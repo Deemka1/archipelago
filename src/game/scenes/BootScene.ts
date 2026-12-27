@@ -167,10 +167,9 @@ export class BootScene extends Phaser.Scene {
   private drawItem(item: Item, px: number, py: number): void {
     const def = ITEM_TYPE_BY_ID.get(item.itemTypeId)
     if (!def) return
-    const size = this.cellSize - 7
+    const size = Math.floor(this.cellSize * 0.72)
     const c = this.add.container(px + this.cellSize / 2, py + this.cellSize / 2)
     const icon = this.add.image(0, 0, 'item_atlas', def.id).setDisplaySize(size, size)
-    icon.setScale(1 + (def.level - 1) * 0.012)
     c.add(icon)
     c.setSize(size, size).setInteractive({ draggable: true, useHandCursor: true })
     this.input.setDraggable(c)
